@@ -354,6 +354,10 @@ function openerForSkill(id) {
     bubble: 'Last time, ' + name + ' slowed you down. Warm-up: can we add pieces of different sizes straight away?',
     chips: [{ t: 'No, match them first', right: true }, { t: 'Yes, just add', right: false }],
     nudge: 'Pieces must be the same size before they count together.' };
+  if (id === 'scorecard') return { ...base, type: 'chips',
+    bubble: 'Last time, ' + name + ' slowed you down. Warm-up: a tester trusts a robot with a job when…',
+    chips: [{ t: 'Its scorecard passes that job', right: true }, { t: 'It sounds confident', right: false }],
+    nudge: 'Trust follows the scorecard, job by job.' };
   return null;
 }
 
@@ -391,7 +395,11 @@ const SKILL_NAMES = {
   'page-memory': 'The page in its head', 'page-full': 'When the page fills', 'copy-pattern': 'Teaching by showing',
   'notebook': 'Giving a notebook', 'pebble-notebook': "Pebble's notebook", 'memory-rule': 'The memory rule',
   'test-three': 'Testing three ways', 'scorecard': 'Keeping a scorecard', 'trust-test': 'The trust test',
-  'team-director': 'Directing an AI team'
+  'team-director': 'Directing an AI team',
+  'delegate': 'Delegating real jobs', 'me-file': 'Building a Me file', 'brief-first': 'Briefing before tasks',
+  'fix-memory': 'Correcting AI memory', 'pin-card': 'Pinning key facts', 'privacy': 'Keeping private things private',
+  'sort-jobs': 'Sorting robot jobs', 'red-team': 'Red-teaming Pebble', 'plan-steps': 'Breaking work into steps',
+  'ship-it': 'Shipping the project'
 };
 const SKILL_SHORT = {
   'matching-sizes': 'matching piece sizes', 'add-unlike': 'adding different pieces', 'add-like': 'adding matching pieces',
@@ -400,7 +408,8 @@ const SKILL_SHORT = {
   'check-bars': 'checking with bars', 'check-claims': 'checking claims', 'copy-trap': 'copy traps',
   'stuck-plan': 'getting unstuck', 'self-check': 'checking your work', 'teach-back': 'teaching it back',
   'ctx-details': 'adding details', 'spot-pic': 'spotting AI pictures', 'doubt': 'doubting sure robots',
-  'predicts': 'next-word guessing', 'revise': 'fixing drafts'
+  'predicts': 'next-word guessing', 'revise': 'fixing drafts',
+  'scorecard': 'keeping a scorecard', 'me-file': 'building a Me file', 'delegate': 'delegating real jobs'
 };
 function getModel() { return store.get('model', { skills: {}, sprintBest: 0, sessions: 0 }); }
 function skillRec(id, kind) {
@@ -500,10 +509,14 @@ function renderStep() {
   /* course sessions: beat bar + course chip; homework: question rail */
   const inCourse = !!S.course;
   $('beatbar').hidden = !inCourse;
+  $('beatlabels').hidden = !inCourse;
   document.querySelector('#v-session .rail').style.visibility = inCourse ? 'hidden' : 'visible';
   if (inCourse) {
     const beat = step.beat != null ? step.beat : 2;
     [...$('beatbar').children].forEach((seg, i) => {
+      seg.className = i < beat ? 'done' : i === beat ? 'on' : '';
+    });
+    [...$('beatlabels').children].forEach((seg, i) => {
       seg.className = i < beat ? 'done' : i === beat ? 'on' : '';
     });
     $('q-count').textContent = S.course.short + ' · ' + (S.course.idx + 1) + '/' + S.course.total;
@@ -522,7 +535,19 @@ function renderStep() {
   const cw = $('claim-wrap');
   cw.hidden = step.type !== 'claim';
   cw.classList.remove('caught');
-  $('q-text').hidden = step.type === 'claim';
+  $('q-text').hidden = ['claim', 'demo', 'make', 'judge'].includes(step.type);
+  /* v8 mission surfaces */
+  const dc = $('demo-card');
+  dc.hidden = step.type !== 'demo';
+  if (step.type === 'demo') {
+    $('demo-scene').textContent = step.scene;
+    $('demo-ask').textContent = 'Pebble asked: \u201C' + step.ask + '\u201D';
+    $('demo-ai').textContent = step.ai;
+  }
+  $('make-wrap').hidden = step.type !== 'make';
+  if (step.type === 'make') renderMake(step);
+  $('judge-wrap').hidden = step.type !== 'judge';
+  if (step.type === 'judge') renderJudge(step);
   if (step.type === 'claim') {
     $('claim-text').textContent = '\u201C' + step.claim + '\u201D';
     $('claim-bars').innerHTML = (step.bars || []).map(b =>
@@ -538,7 +563,7 @@ function renderStep() {
       '<button class="' + (i < step.demo.shaded ? 'on' : '') + '" tabindex="-1" aria-hidden="true"></button>').join('');
     $('demo-cap').textContent = step.demo.label || '';
   }
-  chips.style.display = (step.type === 'chips' || step.type === 'claim' || step.type === 'teach') ? 'grid' : 'none';
+  chips.style.display = (step.type === 'chips' || step.type === 'claim' || step.type === 'teach' || step.type === 'demo') ? 'grid' : 'none';
   chips.className = 'chips';
   if (step.type === 'claim') {
     chips.hidden = false;
@@ -549,7 +574,7 @@ function renderStep() {
       b.addEventListener('click', () => claimTap(step, { t }, b));
       chips.appendChild(b);
     }
-  } else if (step.type === 'chips' || step.type === 'teach') {
+  } else if (step.type === 'chips' || step.type === 'teach' || step.type === 'demo') {
     chips.hidden = false;
     if (step.chips.length <= 2 || step.chips.some(c => c.t.length > 13)) chips.classList.add('single'); else chips.classList.remove('single');
     for (const c of step.chips) {
@@ -595,6 +620,146 @@ function nudge(step, second) {
   $('bubble').textContent = step.nudge;
   if (second) maybeGenerateNudge(step);
 }
+/* ---- v8 make step: build a real thing from parts, keep it ---- */
+function makeState(step) {
+  if (!step._sel) step._sel = new Set();
+  return step._sel;
+}
+function renderMake(step) {
+  const sel = makeState(step);
+  const wrap = $('make-groups');
+  wrap.innerHTML = '';
+  step.groups.forEach((g) => {
+    const gd = document.createElement('div');
+    gd.className = 'make-group';
+    gd.innerHTML = '<p class="make-group-h">' + esc(g.h) + '</p>';
+    const pg = document.createElement('div');
+    pg.className = 'make-picks' + (g.picks.some(p => p.t.length > 22) ? ' single' : '');
+    g.picks.forEach((p) => {
+      const b = document.createElement('button');
+      b.className = 'pick' + (sel.has(p) ? ' on' : '');
+      b.textContent = p.t;
+      if (p.good) b.dataset.good = '1';
+      if (p.bad) b.dataset.bad = '1';
+      b.addEventListener('click', () => pickTap(step, g, p, b));
+      pg.appendChild(b);
+    });
+    gd.appendChild(pg);
+    wrap.appendChild(gd);
+  });
+  updateMake(step);
+}
+function pickTap(step, g, p, btn) {
+  const sel = makeState(step);
+  if (p.bad) {
+    run.wrongs++; markQ(stepQ(step), true); skillRec(step.skill, 'wrong');
+    btn.classList.add('bad', 'wobble');
+    setTimeout(() => btn.classList.remove('bad', 'wobble'), 900);
+    $('bubble').textContent = p.why || step.nudge;
+    setPip($('pip-session'), 'thinking', 56);
+    return;
+  }
+  if (sel.has(p)) sel.delete(p);
+  else {
+    if (g.mode === 'one') for (const q of g.picks) sel.delete(q);
+    sel.add(p);
+    if (p.set) store.set(p.set, p.t);
+  }
+  renderMake(step);
+}
+function updateMake(step) {
+  const sel = makeState(step);
+  let have = 0, need = 0;
+  const parts = [];
+  for (const g of step.groups) {
+    const n = g.picks.filter(p => sel.has(p) && p.good).length;
+    have += Math.min(n, g.min || 1); need += (g.min || 1);
+    for (const p of g.picks) if (sel.has(p) && p.good) parts.push(p.t);
+  }
+  $('build-count').textContent = have + '/' + need;
+  $('build-line').textContent = parts.length ? parts.join(' \u00B7 ') : 'Tap parts to build it.';
+  $('btn-made').disabled = have < need;
+  step._parts = parts;
+}
+
+/* ---- v8 judge step: scorecard ratings, then a verdict ---- */
+function renderJudge(step) {
+  $('judge-ai').textContent = step.ai;
+  if (!step._rated) step._rated = {};
+  const rows = $('judge-rows');
+  rows.innerHTML = '';
+  step.criteria.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'jrow';
+    row.innerHTML = '<span class="jcrit" data-user-content>' + esc(c.label) + '</span>';
+    const pair = document.createElement('span');
+    pair.className = 'jpair';
+    for (const val of [true, false]) {
+      const b = document.createElement('button');
+      b.className = 'pf-btn' + (val ? ' pass' : ' fail');
+      b.textContent = val ? 'Pass' : 'Fail';
+      b.dataset.crit = i; b.dataset.val = val ? '1' : '0';
+      if (step._rated[i] != null) {
+        b.disabled = true;
+        if (step._rated[i] === val) b.classList.add('on');
+      }
+      b.addEventListener('click', () => judgeRate(step, i, val, b));
+      pair.appendChild(b);
+    }
+    row.appendChild(pair);
+    rows.appendChild(row);
+  });
+  const vr = $('verdict-row');
+  vr.innerHTML = '';
+  for (const [t, right, stamp] of step.verdicts) {
+    const b = document.createElement('button');
+    b.className = 'vbtn ' + (t === 'Ship it' ? 'ship' : t === 'Fix it' ? 'fix' : 'scrap');
+    b.textContent = t;
+    if (right) b.dataset.right = '1';
+    b.addEventListener('click', () => judgeVerdict(step, t, !!right, stamp, b));
+    vr.appendChild(b);
+  }
+  updateJudge(step);
+}
+function updateJudge(step) {
+  const n = Object.keys(step._rated || {}).length;
+  $('judge-count').textContent = n + '/' + step.criteria.length;
+  $('verdict-row').classList.toggle('locked', n < step.criteria.length);
+}
+function judgeRate(step, i, val, btn) {
+  if (step._rated[i] != null) return;
+  if (val === step.criteria[i].pass) {
+    step._rated[i] = val;
+    renderJudge(step);
+  } else {
+    run.wrongs++; markQ(stepQ(step), true); skillRec(step.skill, 'wrong');
+    btn.classList.add('wrong', 'wobble');
+    setTimeout(() => btn.classList.remove('wrong', 'wobble'), 250);
+    $('bubble').textContent = step.nudge;
+    setPip($('pip-session'), 'thinking', 56);
+  }
+}
+function judgeVerdict(step, t, right, stamp, btn) {
+  if (Object.keys(step._rated || {}).length < step.criteria.length) {
+    $('bubble').textContent = 'Rate every row first.';
+    return;
+  }
+  if (right) {
+    btn.classList.add('right');
+    run.judged = t; run.stamp = stamp || 'kept';
+    if (run.wrongs === 0) run.caught = (run.caught || 0) + 1;
+    markQ(stepQ(step), run.wrongs > 0);
+    skillRec(step.skill, run.wrongs > 0 ? 'ok' : 'right');
+    celebrateThen(advance);
+  } else {
+    run.wrongs++; markQ(stepQ(step), true); skillRec(step.skill, 'wrong');
+    btn.classList.add('wrong', 'wobble');
+    setTimeout(() => btn.classList.remove('wrong', 'wobble'), 250);
+    $('bubble').textContent = step.nudge;
+    setPip($('pip-session'), 'thinking', 56);
+  }
+}
+
 function chipTap(step, c, btn) {
   if (step.type === 'claim') return claimTap(step, c, btn);
   if (c.right) {
@@ -670,8 +835,13 @@ function claimTap(step, c, btn) {
 }
 function advance() {
   run.idx++;
-  if (run.idx >= S.steps.length) startSprint(false);
-  else renderStep();
+  if (run.idx >= S.steps.length) {
+    /* v8: course sessions finish directly (the sprint ran first as
+       the warm-up lap); homework companion sessions keep the
+       finisher sprint exactly as v2 shipped it. */
+    if (S.course) finishSession();
+    else startSprint(false);
+  } else renderStep();
 }
 /* bar step */
 $('btn-shaded').addEventListener('click', () => {
@@ -759,9 +929,10 @@ $('btn-end').addEventListener('click', () => {
 
 /* ================= sprint ================= */
 let sprint = null;
-function startSprint(only) {
+function startSprint(only, pre) {
   if (sprint && sprint.timer) clearInterval(sprint.timer);
-  sprint = { left: 60, score: 0, att: 0, streak: 0, best: 0, timer: null, only: !!only, cur: null };
+  sprint = { left: 60, score: 0, att: 0, streak: 0, best: 0, timer: null, only: !!only, pre: !!pre, cur: null };
+  $('sprint-pill').textContent = pre ? 'Warm-up lap' : '60s Sprint';
   show('v-sprint');
   setPip($('pip-sprint'), 'idle', 40);
   $('sprint-trail').innerHTML = '';
@@ -823,6 +994,12 @@ function endSprint() {
   if (sp.only) {
     S = { title: '60s Sprint', skill: 'Fast facts', src: 'Sprint', banned: [], steps: [], qTotal: 0, qlabels: [] };
     run = { idx: 0, perQ: {}, start: Date.now() - 60000, sprintScore: sp.score, sprintAtt: sp.att };
+  } else if (sp.pre) {
+    /* v8 warm-up lap done: the course mission's steps start now */
+    run.sprintScore = sp.score; run.sprintAtt = sp.att;
+    show('v-session');
+    renderStep();
+    return;
   } else if (run) {
     run.sprintScore = sp.score; run.sprintAtt = sp.att;
   }
@@ -832,6 +1009,7 @@ $('btn-sprint-end').addEventListener('click', endSprint);
 
 /* ================= wrap-up + parent summary ================= */
 let lastSummary = null;
+let landedArtifact = null;
 let lastCourseReport = null;
 let lastWrapCourse = null;
 function firstTryCount() {
@@ -840,6 +1018,7 @@ function firstTryCount() {
   return n;
 }
 function finishSession() {
+  landedArtifact = null;
   const mins = Math.max(1, Math.round((Date.now() - run.start) / 60000));
   { const m = getModel(); m.sessions++; if (run.sprintScore) m.sprintBest = Math.max(m.sprintBest || 0, run.sprintScore); store.set('model', m); }
   let solo = 0;
@@ -865,7 +1044,7 @@ function finishSession() {
     const c = COURSES.find(x => x.id === S.course.id);
     const idx = S.course.idx;
     const p = courseProg(c.id);
-    const stat = c.id === 'robot' ? (run.caught || 0) : firstTryCount();
+    const stat = c.id === 'check' ? (run.caught || 0) : firstTryCount();
     const sessState = [...(p.sessState || [])];
     sessState[idx] = Object.values(run.perQ).some(q => q && q.bad) ? 'help' : 'solo';
     setCourseProg(c.id, {
@@ -873,6 +1052,18 @@ function finishSession() {
       stat: (p.stat || 0) + stat,
       sprint: Math.max(p.sprint || 0, run.sprintScore || 0)
     });
+    /* v8: every mission lands an artifact in the Showcase */
+    const sessDef = c.sessions[idx];
+    if (sessDef.artifact) {
+      const body = sessDef.artifact.body
+        .replace('{made}', (run.made || []).join(' \u00B7 ') || '')
+        .replace('{judged}', run.judged || '')
+        .replace('{project}', store.get('project', 'My project'));
+      landedArtifact = { courseId: c.id, idx, title: sessDef.artifact.title, body, stamp: run.stamp || 'kept', t: Date.now() };
+      const sc = store.get('showcase', []).filter(a => !(a.courseId === c.id && a.idx === idx));
+      sc.push(landedArtifact);
+      store.set('showcase', sc);
+    }
     if (idx === c.sessions.length - 1 && !courseProg(c.id).finishedAt) {
       setCourseProg(c.id, { finishedAt: Date.now() });
       lastCourseReport = buildCourseReport(c);
@@ -890,6 +1081,17 @@ function finishSession() {
   $('wrap-s').textContent = lastSummary.sprint;
   $('wrap-m').textContent = mins + ' min';
   $('wrap-skill').textContent = S.title;
+  const wa = $('wrap-artifact');
+  if (landedArtifact) {
+    wa.hidden = false;
+    $('wrap-art-cover').innerHTML = coverSVG(landedArtifact.courseId);
+    $('wrap-art-course').textContent = '0' + (AI_PATH.indexOf(landedArtifact.courseId) + 1) + ' \u00B7 ' + ((COURSES.find(x => x.id === landedArtifact.courseId) || {}).title || '');
+    const st = $('wrap-art-stamp');
+    st.textContent = landedArtifact.stamp === 'shipped' ? 'Shipped' : landedArtifact.stamp === 'fixed' ? 'Fixed' : 'Kept';
+    st.className = 'stamp ' + landedArtifact.stamp;
+    $('wrap-art-title').textContent = landedArtifact.title;
+    $('wrap-art-line').textContent = landedArtifact.body;
+  } else wa.hidden = true;
   $('rail-done').innerHTML = ['W', ...Array.from({ length: S.qTotal }, (_, i) => String(i + 1)), 'S']
     .map(n => '<span class="rnode done">&#10003;</span>').join('<span class="rlink done"></span>');
   const wasCourse = S.course;
@@ -1021,7 +1223,7 @@ function renderTonight() {
     } else if (e.kind === 'course') {
       b.innerHTML = '<span class="hthumb"><span></span><span></span><span></span></span>' +
         '<span class="hmid"><span class="htitle">' + esc(e.title) + '</span>' +
-        '<span class="hsub">Course report · ' + e.sessions + ' sessions</span><br>' +
+        '<span class="hsub">Course report · ' + e.sessions + ' missions</span><br>' +
         '<span class="htag good">Course complete</span></span><span class="chev">›</span>';
       b.addEventListener('click', () => { renderReport(e); show('v-report'); });
     } else {
@@ -1066,8 +1268,7 @@ function renderParentDash() {
   if (!$('dash-course-rows') || typeof COURSES === 'undefined') return;
   const grp = list => list.reduce((a, c) => [a[0] + courseProg(c.id).done, a[1] + c.sessions.length], [0, 0]);
   const [ad, at] = grp(aiCourses());
-  const [sd, st] = grp(schoolCourses());
-  $('dash-course-rows').innerHTML = [dashRow('AI Path', ad, at), dashRow('School', sd, st)].join('');
+  $('dash-course-rows').innerHTML = [dashRow('AI Path', ad, at), dashRow('Showcase', store.get('showcase', []).length, 36)].join('');
   const aiDoneCourses = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
   if ($('dash-path-count')) {
     $('dash-path').classList.toggle('done', aiDoneCourses === aiCourses().length);
@@ -1148,813 +1349,879 @@ async function onPhoto(file) {
    a maths question posed in that step. Robot claims are the ROBOT's
    statements, framed for checking; reveals teach the check. */
 const _ch = (pill, bubble, pairs, nudge, skill, beat) => ({ type: 'chips', pill, bubble, chips: pairs.map(([t, r]) => ({ t, right: !!r })), nudge, skill, beat: beat == null ? 2 : beat });
-const _vo = (pill, bubble, nudge, skill) => ({ type: 'voice', pill, bubble, nudge, skill, beat: 2 });
+const _vo = (pill, bubble, nudge, skill, beat) => ({ type: 'voice', pill, bubble, nudge, skill, beat: beat == null ? 2 : beat });
 const _bar = (pill, bubble, segs, need, nudge, skill) => ({ type: 'bar', pill, bubble, segs, need, nudge, skill, beat: 2 });
 const _teach = (pill, bubble, demo, pairs, nudge, skill) => ({ type: 'teach', pill, bubble, demo, chips: pairs.map(([t, r]) => ({ t, right: !!r })), nudge, skill, beat: 1 });
 const _claim = (pill, claim, truth, bars, reveal, hint, skill) => ({ type: 'claim', pill, bubble: 'Does this robot have it right?', claim, truth, bars, reveal, hint, skill, beat: 2 });
+/* v8 mission steps (DESIGN-v8 §G): demo = Pebble does it with AI and
+   the AI makes its characteristic mistake; make = the kid builds a
+   real thing from parts and keeps it; judge = scorecard (Pass/Fail
+   per criterion, each with a correct rating) then a verdict. */
+const _demo = (pill, bubble, scene, ask, ai, pairs, nudge, skill) => ({ type: 'demo', pill, bubble, scene, ask, ai, chips: pairs.map(([t, r]) => ({ t, right: !!r })), nudge, skill, beat: 1 });
+const _make = (pill, bubble, groups, nudge, skill) => ({ type: 'make', pill, bubble, groups, nudge, skill, beat: 2 });
+const _judge = (pill, bubble, ai, criteria, verdicts, nudge, skill) => ({ type: 'judge', pill, bubble, ai, criteria, verdicts, nudge, skill, beat: 3 });
 
 const COURSES = [
-  {
-  id: 'ask', title: "Ask, Don't Copy", short: 'Ask Don\u2019t Copy', tag: 'AI',
-  statLabel: 'Smart asks', bubbleDone: 'You asked for hints, not answers!',
-  skillsBuilt: ['Asking questions', 'First-step questions', 'Spotting copy traps'],
-  praise: 'You asked AI for hints and thinking help — never for answers to copy.',
+/* ================= 01 · Meet Your AI (7+) =================
+   What AI is, learned by using it: it predicts, forgets, and is
+   confidently wrong. First small delegations with real stakes. */
+{
+  id: 'meet', title: 'Meet Your AI', short: 'Meet Your AI', tag: 'AI',
+  statLabel: 'Jobs delegated',
+  bubbleDone: 'You met the robot properly: it works for you, and you check its work.',
+  skillsBuilt: ['Delegating real jobs', 'Teaching by showing', 'Catching guesses', 'Reminding it', 'Setting AI rules'],
+  praise: 'They hand AI real jobs, then check what comes back. That is the whole skill.',
   sessions: [
-    { title: 'Questions, not answers', steps: [
-      _ch('Warm-up', 'An AI can hand you answers. What should you ask for instead?', [['Questions that help me think', 1], ['The finished answer', 0], ['Nothing, ever', 0]], 'Thinking help makes you stronger. Answers just make the page full.', 'ask-question', 0),
-      _teach('New idea', 'Answers wash off. Questions build the muscle.', { segs: 4, shaded: 1, label: 'Muscle, not ink' }, [['Ask for thinking help', 1], ['Ask for the answer', 0]], 'Homework is training, not a race to fill boxes.', 'ask-question'),
-      _ch('Practice', 'Stuck on a fraction page. Best ask?', [['\u201CWhat is my first step?\u201D', 1], ['\u201CDo question 4 for me\u201D', 0], ['\u201CJust the answers, quick\u201D', 0]], 'First-step asks keep the work yours.', 'ask-first-step'),
-      _ch('Practice', 'The AI offers the full answer. You say…', [['\u201CHints only, please\u201D', 1], ['\u201CThanks, copying now\u201D', 0]], 'Hints only is a power move, not a weakness.', 'ask-question'),
-      _vo('Your turn', 'Say it out loud: what will you ask an AI for, and what will you never ask for?', 'Start with: I ask for hints, never…', 'ask-question')
-    ]},
-    { title: 'Ask for the first step', steps: [
-      _ch('Warm-up', 'The best first ask when a question looks huge?', [['\u201CWhat is the very first step?\u201D', 1], ['\u201CExplain everything at once\u201D', 0]], 'First steps unlock everything after them.', 'ask-first-step', 0),
-      _teach('New idea', 'One good first-step answer is worth ten full solutions.', { segs: 5, shaded: 1, label: 'Step one only' }, [['Ask for step one only', 1], ['Ask for all steps', 0]], 'After step one, the question is smaller.', 'ask-first-step'),
-      _ch('Practice', 'A word problem has five numbers. Your ask?', [['\u201CWhat should I look for first?\u201D', 1], ['\u201CWhich numbers do I add?\u201D', 0]], 'Look-for asks beat do-it-for-me asks.', 'ask-first-step'),
-      _ch('Practice', 'You got step one and finished alone. That ask was…', [['Perfect size', 1], ['Too small to matter', 0]], 'Small asks, big finishes.', 'ask-first-step'),
-      _vo('Your turn', 'Say a first-step question you could ask tonight, out loud.', 'Try: what is the very first step here?', 'ask-first-step')
-    ]},
-    { title: 'Ask for an example', steps: [
-      _ch('Warm-up', 'Your question is type X. A smart ask is…', [['\u201CShow an example like it\u201D', 1], ['\u201CDo mine, it is faster\u201D', 0]], 'Examples teach. Copies cheat.', 'ask-example', 0),
-      _teach('New idea', 'An example with different numbers shows the moves, not your answer.', { segs: 3, shaded: 2, label: 'Different numbers' }, [['Different numbers, same moves', 1], ['My numbers, done for me', 0]], 'Same moves, different numbers — that is the sweet spot.', 'ask-example'),
-      _ch('Practice', 'Example finished. Your move?', [['Do mine the same way', 1], ['Copy the example numbers', 0]], 'Watch the moves, then make them yours.', 'ask-example'),
-      _ch('Practice', 'The example uses huge numbers and confuses you. Ask…', [['\u201CA smaller example, please\u201D', 1], ['\u201CJust do my homework\u201D', 0]], 'Smaller examples are a legal power-up.', 'ask-example'),
-      _vo('Your turn', 'Say it out loud: how do you ask for an example without cheating?', 'Start with: show me one like it, with…', 'ask-example')
-    ]},
-    { title: 'Say what you tried', steps: [
-      _ch('Warm-up', 'AI helps best when you tell it…', [['What you already tried', 1], ['Nothing, just the question', 0]], '\u201CI tried\u201D turns a lecture into a laser.', 'say-tried', 0),
-      _teach('New idea', '\u201CI tried X and got stuck at Y\u201D is the strongest ask shape there is.', { segs: 4, shaded: 3, label: 'Tried + stuck spot' }, [['Say tried, name stuck spot', 1], ['Say nothing, get lecture', 0]], 'Stuck spots are GPS coordinates for help.', 'say-tried'),
-      _ch('Practice', 'Pick the strongest ask:', [['\u201CI shaded half. What next?\u201D', 1], ['\u201CHelp, I am stuck\u201D', 0], ['\u201CDo it for me\u201D', 0]], 'Specific stuck beats general stuck, every time.', 'say-tried'),
-      _ch('Practice', 'You tried nothing yet. Honest ask?', [['\u201CWhere do I even start?\u201D', 1], ['\u201CI tried everything\u201D', 0]], 'Honest starts get honest help.', 'say-tried'),
-      _vo('Your turn', 'Say a tried-and-stuck ask out loud, like you mean it.', 'Start with: I tried… and I got stuck when…', 'say-tried')
-    ]},
-    { title: 'Spot the copy trap', steps: [
-      _ch('Warm-up', 'The copy trap feels…', [['Fast and easy', 1], ['Slow and hard', 0]], 'Traps always feel easy. That is the bait.', 'copy-trap', 0),
-      _teach('New idea', 'Copied answers pass tonight and fail the test.', { segs: 2, shaded: 1, label: 'Tonight vs the test' }, [['Tests expose copying', 1], ['Tests never notice', 0]], 'The test has no AI next to you. Train the brain that shows up.', 'copy-trap'),
-      _ch('Practice', 'A friend says: \u201CThe AI did mine in seconds.\u201D You think…', [['Seconds now, stuck later', 1], ['Smartest kid in class', 0]], 'Fast homework, slow brain. Bad trade.', 'copy-trap'),
-      _ch('Practice', 'The AI accidentally shows a full answer. You…', [['Cover it, try first, then peek to check', 1], ['Copy it before it vanishes', 0]], 'Try first, peek to check — in that order, it is a check, not a copy.', 'copy-trap'),
-      _vo('Your turn', 'Say it out loud: why is copying a trap, in your own words?', 'Start with: copying feels fast, but…', 'copy-trap')
-    ]},
-    { title: 'Ask like a pro', steps: [
-      _ch('Warm-up', 'Pro ask recipe: tried + stuck spot + …?', [['One small request', 1], ['Please do everything', 0]], 'Tried, stuck, small ask. The pro recipe.', 'ask-pro', 0),
-      _teach('New idea', 'Pros end asks with a limit: \u201Chint only\u201D or \u201Cexample only.\u201D', { segs: 4, shaded: 4, label: 'Set the limit' }, [['Limits keep work mine', 1], ['Limits slow me down', 0]], 'You are the boss of the AI, not the other way round.', 'ask-pro'),
-      _ch('Practice', 'Build the pro ask:', [['\u201CI matched the pieces. Hint for the next step?\u201D', 1], ['\u201CDo the page. All of it.\u201D', 0]], 'That first ask could teach a masterclass.', 'ask-pro'),
-      _ch('Practice', 'The AI ignores your limit and answers fully. You…', [['Remind it: hints only', 1], ['Shrug and copy', 0]], 'Bosses repeat the rules. Nicely, but firmly.', 'ask-pro'),
-      _vo('Your turn', 'Say your pro ask out loud: tried, stuck spot, small request, limit.', 'Four parts. You have got this.', 'ask-pro')
-    ]}
+    { title: 'Hand It a Real Job', artifact: { title: 'My first delegation', body: 'Job brief I built: {made}' }, steps: [
+      _demo('Demo', 'Watch me hand the robot a real job: my book report. Spot where it goes wrong.',
+        'Pebble hands the robot a real job from school.',
+        'Write the opening of my book report on Charlotte\u2019s Web.',
+        'Charlotte\u2019s Web, by E. B. White, is the thrilling story of a pig who learns to fly and wins the big race at the fair\u2026',
+        [['It invented a book it never read', 1], ['It wrote too slowly', 0], ['Nothing went wrong', 0]],
+        'Flying pigs and a race: it made up a book it never read.', 'delegate'),
+      _make('Your job', 'Your turn. Pick a real job from your life and build the hand-off.',
+        [{ h: 'The job', mode: 'one', min: 1, picks: [
+          { t: 'Plan my Saturday', good: 1 }, { t: 'Write my party invites', good: 1 },
+          { t: 'Quiz me for Friday\u2019s test', good: 1 }, { t: 'Name my new game', good: 1 }] },
+         { h: 'Add a detail', mode: 'many', min: 1, picks: [
+          { t: 'Keep it short', good: 1 }, { t: 'Make it funny', good: 1 },
+          { t: 'Use my team colours', good: 1 }, { t: 'No scary bits', good: 1 }] }],
+        'A real job plus one detail beats "do something" every time.', 'delegate'),
+      _judge('Judge', 'The robot took a job: plan a cinema trip. Score its work.',
+        'Cinema plan: the film starts at 3pm. Leave at 3:30pm. Bring $200 for popcorn.',
+        [{ label: 'Times make sense', pass: false }, { label: 'Prices are sane', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Leaving after the film starts, and $200 popcorn: two real fails.', 'delegate'),
+      _vo('Say it', 'Say it out loud: one real job you will hand a robot this week, and how you will check it.',
+        'Job plus check. That is delegating.', 'delegate', 4),
+      _ch('Badge', 'A boss hands over a job, then\u2026',
+        [['Checks what comes back', 1], ['Trusts it blind', 0]],
+        'Delegate, then check. Every time.', 'delegate', 4)
+    ] },
+    { title: 'Teach It Something True', artifact: { title: 'Teaching card', body: 'I taught the robot: {made}' }, steps: [
+      _demo('Demo', 'I showed the robot 100 dog photos and zero cats. Watch its guess.',
+        'Pebble taught a robot with photos. It only ever saw dogs.',
+        'What animal is this? (Pebble shows it a cat)',
+        'That is a small dog with pointy ears.',
+        [['It only knew what it was shown', 1], ['It hates cats', 0]],
+        'Shown dogs, knows dogs. Examples are its lessons.', 'learned'),
+      _make('Teach it', 'Teach the robot a corner of your real world. Pick the topic, then what each example needs.',
+        [{ h: 'Teach it', mode: 'one', min: 1, picks: [
+          { t: 'Words only my family uses', good: 1 }, { t: 'Players on my team', good: 1 },
+          { t: 'My class timetable', good: 1 }] },
+         { h: 'Each example needs', mode: 'many', min: 2, picks: [
+          { t: 'What it means', good: 1 }, { t: 'When we say it', good: 1 },
+          { t: 'What it is not', good: 1 }, { t: 'A real example', good: 1 }] }],
+        'An example with meaning teaches. A bare name does not.', 'learned'),
+      _claim('Claim check', 'A robot that learned from 3 examples knows the whole topic perfectly.', false,
+        [{ label: 'Examples it saw', total: 5, shaded: 3 }, { label: 'Whole topic', total: 5, shaded: 5 }],
+        'Caught it. Three examples teach a pattern, not the whole topic.',
+        'How much can 3 examples cover?', 'learned'),
+      _vo('Say it', 'Tell me one thing you could teach a robot about your world that it could never guess.',
+        'Your world is the lesson it cannot get anywhere else.', 'learned', 4)
+    ] },
+    { title: 'It Guesses. Catch It.', artifact: { title: 'Guess-catcher card', body: 'I catch guesses by checking first. Verdict I gave: {judged}' }, steps: [
+      _demo('Demo', 'The robot finishes my sentences. One finish is a smooth guess dressed as a fact.',
+        'Pebble asks the robot to finish a fact sentence.',
+        'Finish this: The capital of Australia is\u2026',
+        'Sydney. It is the biggest city, so it must be the capital.',
+        [['A guess, and the guess is wrong', 1], ['Capitals are always the biggest city', 0]],
+        'Canberra is the capital. Biggest is a guess pattern, not a fact.', 'predicts'),
+      _ch('Your move', '\u201CHappy birthday to\u2026\u201D The likeliest next word?',
+        [['You', 1], ['Helicopter', 0]],
+        'It picks the word that usually comes next.', 'predicts'),
+      _ch('How it works', 'The robot picks the next word because it\u2026',
+        [['Guesses what usually comes next', 1], ['Knows the truth', 0]],
+        'Guessing patterns is the whole trick. Truth needs checking.', 'predicts'),
+      _judge('Judge', 'Score this robot line.',
+        'Penguins live at the North Pole with polar bears, so they must be careful.',
+        [{ label: 'Facts are true', pass: false }, { label: 'Sounds smooth', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Penguins live in the south. Smooth words, wrong map.', 'guess-wrong'),
+      _vo('Say it', 'Finish this out loud with a guess, then say how you would check it: \u201CThe fastest land animal is\u2026\u201D',
+        'Guess first, check second. That order is the skill.', 'predicts', 4)
+    ] },
+    { title: 'Sure but Wrong', artifact: { title: 'Trust verdict card', body: 'My rule: sure is not the same as true. Verdict I gave: {judged}' }, steps: [
+      _demo('Demo', 'The robot helps price a school bake sale. Listen to how sure it sounds.',
+        'Pebble asks the robot for a real price.',
+        'How much is a cupcake at a bake sale?',
+        'A cupcake costs $40. That is the standard price. I am 100% sure.',
+        [['Sure voice, silly price', 1], ['$40 is standard', 0]],
+        'Sure is a style, not a proof.', 'guess-wrong'),
+      _claim('Claim check', 'The sun rises in the west.', false, [],
+        'Caught it. The sun rises in the east. Sure voice, wrong sky.',
+        'Which way does the sun come up?', 'guess-wrong'),
+      _claim('Claim check', 'A week has 7 days.', true, [],
+        'True. Some sure lines are right. Checking is how you know which.',
+        'Count the days.', 'guess-wrong'),
+      _judge('Judge', 'Score this robot line from a poster draft.',
+        'Your poster is perfect. Everyone will come. Guaranteed.',
+        [{ label: 'It can know this', pass: false }, { label: 'It sounds confident', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Nobody can guarantee a crowd. Confidence is not a promise.', 'doubt'),
+      _vo('Say it', 'Say the rule out loud: \u201CSure is not the same as true.\u201D',
+        'That rule will save you a hundred times.', 'doubt', 4)
+    ] },
+    { title: 'It Forgets. You Remind.', artifact: { title: 'Reminder card', body: 'My reminder card: {made}' }, steps: [
+      _demo('Demo', 'Yesterday I planned a dog-walking route with the robot. New chat today. Watch.',
+        'Pebble opens a fresh chat with the robot.',
+        'What was our dog-walking route?',
+        'We have never planned a route. Please tell me about your dog.',
+        [['New chat, blank page: it forgot', 1], ['It is being rude', 0]],
+        'New chat, new page. If it matters, say it again.', 'page-memory'),
+      _make('Pin it', 'Build a reminder card for a plan the robot must not lose.',
+        [{ h: 'The plan', mode: 'one', min: 1, picks: [
+          { t: 'My Saturday dog-walking route', good: 1 }, { t: 'My birthday party plan', good: 1 },
+          { t: 'My science project steps', good: 1 }] },
+         { h: 'Pin these facts', mode: 'many', min: 2, picks: [
+          { t: 'The day and time', good: 1 }, { t: 'Who is coming', good: 1 },
+          { t: 'The budget', good: 1 }, { t: 'Where it happens', good: 1 }] }],
+        'Day, people, budget, place: pin the facts that hurt to lose.', 'page-memory'),
+      _ch('Mid-plan', 'Mid-plan, the robot forgets your budget. Pro move?',
+        [['Remind it: \u201CRemember, the budget is $30\u201D', 1], ['Start the whole chat over', 0], ['Give up on the plan', 0]],
+        'Remind, do not restart.', 'page-full'),
+      _vo('Say it', 'Say a reminder out loud, starting \u201CRemember\u2026\u201D, for a plan of yours.',
+        'A short reminder beats a long re-explain.', 'page-full', 4)
+    ] },
+    { title: 'Your AI Rules', artifact: { title: 'My AI rules', body: 'House rules I picked: {made}' }, steps: [
+      _demo('Demo', 'I asked the robot a people job by mistake. Watch what it does with it.',
+        'Pebble asks the robot a health question.',
+        'My tummy hurts. What is wrong with me?',
+        'It is probably nothing. Drink water and wait a week.',
+        [['Health questions belong to people', 1], ['The robot is a doctor', 0]],
+        'Sick, scared or hurt: a person, every time.', 'trust-human'),
+      _ch('Sort it', 'Which job goes to a person?',
+        [['Deciding if a friend is upset', 1], ['Drafting a story opening', 0]],
+        'Feelings are people work.', 'trust-human'),
+      _ch('Sort it', 'Which job can a robot do?',
+        [['Checking my spelling', 1], ['Babysitting my little brother', 0]],
+        'Spelling, yes. Small humans, never.', 'sort-jobs'),
+      _make('My rules', 'Pick your three house rules for AI.',
+        [{ h: 'My rules', mode: 'many', min: 3, picks: [
+          { t: 'Hints only, never answers', good: 1 }, { t: 'I check facts myself', good: 1 },
+          { t: 'Private facts stay private', good: 1 }, { t: 'People jobs stay with people', good: 1 },
+          { t: 'I say when AI helped', good: 1 }] }],
+        'Three rules you actually keep beat ten you forget.', 'sort-jobs'),
+      _vo('Say it', 'Read your favourite rule out loud like you mean it.',
+        'Your rules, your call. Course 01 done.', 'sort-jobs', 4)
+    ] }
   ]
 },
-  { id: 'talk', title: 'Talk So AI Gets It', short: 'Say it so AI understands',
-    tag: 'AI', statLabel: 'Clear asking', bubbleDone: 'You talk to robots like a boss now.',
-    skillsBuilt: ['Giving context', 'Giving examples', 'Asking it simpler', 'Changing the answer', 'Following up'],
-    praise: 'They can talk to any AI and get answers that actually fit.',
-    sessions: [
-      { title: 'Tell it what you need', steps: [
-        _teach('First', 'A robot only knows what you tell it. Watch two asks.',
-          { text: 'Tell me about dogs.', sub: 'Or: Tell me about dogs for a poster for 7-year-olds.' },
-          [['The second ask', true], ['The first ask', false], ['Both the same', false]],
-          'Details in the ask make the answer fit.', 'ctx-need'),
-        _ch('Try it', 'You want a joke for your little sister, age 5. Best ask?',
-          [['Tell me a joke', false], ['Tell me a short joke a 5-year-old gets', true], ['Jokes please', false]],
-          'Say who it is for and how long.', 'ctx-need'),
-        _ch('Think', 'A robot helper knows what you are making before you tell it.',
-          [['True', false], ['No — I have to tell it', true]],
-          'It cannot read your mind. Tell it!', 'ctx-need'),
-        _vo('Your turn', 'Say a clear ask out loud: pick an animal, and say what the answer is for.',
-          'Topic plus job: "Tell me about sharks for a quiz."', 'ctx-need'),
-        _ch('Last one', 'Best ask for help with a birthday card?',
-          [['Make a card', false], ['Write a funny birthday line for my gran, she loves cats', true], ['Card words', false]],
-          'Who it is for, plus a detail she loves.', 'ctx-need', 'beat')
-      ] },
-      { title: 'Add the details', steps: [
-        _teach('Details', 'Details are treasure. Each one makes the answer fit better.',
-          { text: 'Write a story.', sub: 'Or: Write a short story about a tiny dragon who is scared of the dark.' },
-          [['The second one', true], ['The first one', false], ['No difference', false]],
-          'Hero plus problem beats just "story".', 'ctx-details'),
-        _ch('Pick', 'Which detail helps a robot draw your dream pet?',
-          [['It is nice', false], ['It is a purple puppy with huge ears', true], ['Draw it well', false]],
-          'Colours and shapes are drawing gold.', 'ctx-details'),
-        _ch('Try it', 'You ask for a song. Which ask gets a better song?',
-          [['Sing a song', false], ['Sing a short happy song about rain, for singing in the bath', true]],
-          'What, what about, and where it will be used.', 'ctx-details'),
-        _vo('Your turn', 'Say an ask with two details: a thing, and one thing about it.',
-          'Like: "Tell me about a volcano that is under the sea."', 'ctx-details'),
-        _ch('Last one', 'Details are…',
-          [['Extra words to skip', false], ['The map the robot follows', true]],
-          'No map, wrong trip.', 'ctx-details', 'beat')
-      ] },
-      { title: 'Show an example', steps: [
-        _teach('Examples', 'Showing one example is like showing the robot a photo of the finish line.',
-          { text: 'Make it funny.', sub: 'Or: Make it funny like this: "The banana slipped into bed."' },
-          [['The one with the example', true], ['The short one', false], ['Both the same', false]],
-          'An example shows the style, not just the wish.', 'ex-show'),
-        _ch('Pick', 'You want a riddle like the ones you love. Best move?',
-          [['Say "a good riddle"', false], ['Paste a riddle you love and say "one like this"', true], ['Ask ten times', false]],
-          'One loved example teaches the style fast.', 'ex-show'),
-        _ch('Think', 'An example shows the robot the…',
-          [['Answer to copy', false], ['Style to follow', true]],
-          'Style, not copying — your words stay yours.', 'ex-show'),
-        _vo('Your turn', 'Say it out loud: "Make me a joke like this one…" and finish with a joke style you love.',
-          'Silly, punny, or knock-knock — name the style.', 'ex-show'),
-        _ch('Last one', 'Best ask for a drawing idea?',
-          [['Draw something cool', false], ['Draw a robot like this one — small, round, with a chef hat — but riding a bike', true]],
-          'Example plus one change of your own.', 'ex-show', 'beat')
-      ] },
-      { title: 'Say it simpler', steps: [
-        _teach('Simpler', 'Too hard? There is a magic sentence: "Explain like I am 8."',
-          { text: 'Gravity is the curvature of spacetime.', sub: 'Simpler: Gravity is Earth pulling everything down, like a magnet for everything.' },
-          [['The simple one', true], ['The hard one', false], ['Neither', false]],
-          'Simple words, same big idea.', 'simpler'),
-        _ch('Pick', 'The robot says a word you do not know. Best ask?',
-          [['OK', false], ['What does that word mean? Say it like I am 8', true], ['Never mind', false]],
-          'Asking simpler is a power move, not a baby move.', 'simpler'),
-        _ch('Try it', 'The answer is way too long. Best ask?',
-          [['Say it in two short lines', true], ['Read it all anyway', false], ['Give up', false]],
-          'You can ask for shorter, too.', 'simpler'),
-        _vo('Your turn', 'Say the magic sentence out loud: "Explain that like I am 8."',
-          'Keep it in your pocket for any robot, any topic.', 'simpler'),
-        _ch('Last one', 'Asking for simpler words means…',
-          [['The topic got smaller', false], ['The words fit your brain today', true]],
-          'Big ideas can wear small words.', 'simpler', 'beat')
-      ] },
-      { title: 'Change the answer', steps: [
-        _teach('Drafts', 'The first answer is a draft. Directors ask for changes.',
-          { text: 'First answer: a plain story.', sub: 'You say: "Make the ending funnier." Now it sparkles.' },
-          [['Ask for a change', true], ['Take the first draft', false], ['Start all over', false]],
-          'One change at a time works best.', 'iterate'),
-        _ch('Pick', 'The story is good but boring at the end. Best ask?',
-          [['Meh', false], ['Keep the start. Make the ending a surprise', true], ['Delete it', false]],
-          'Say what to keep AND what to change.', 'iterate'),
-        _ch('Try it', 'Which is a change-you-can-ask-for?',
-          [['Make it shorter', true], ['Be better', false], ['You know what I mean', false]],
-          'Clear changes get done. Foggy ones do not.', 'iterate'),
-        _vo('Your turn', 'Say one change out loud: "Make it…" plus shorter, funnier, or simpler.',
-          'Directors give one clear note at a time.', 'iterate'),
-        _ch('Last one', 'You can ask for changes…',
-          [['Only once', false], ['As many times as you need', true]],
-          'It is your work. Keep directing.', 'iterate', 'beat')
-      ] },
-      { title: 'Ask one more thing', steps: [
-        _teach('Deeper', 'A follow-up question digs one level deeper, like a spade.',
-          { text: 'Answer: Sharks have lots of teeth.', sub: 'Follow-up: "What happens when a shark loses a tooth?"' },
-          [['The follow-up', true], ['Stopping', false], ['Asking about lunch', false]],
-          'Good follow-ups grow out of the answer.', 'followup'),
-        _ch('Pick', 'The robot told you bees make honey. Best follow-up?',
-          [['OK cool', false], ['How do bees know which flowers to visit?', true], ['Tell me about cars', false]],
-          'Stay on the trail the answer opened.', 'followup'),
-        _ch('Think', 'A follow-up question builds on…',
-          [['A brand-new topic', false], ['The answer you just got', true]],
-          'Answers are doors. Follow-ups open them.', 'followup'),
-        _vo('Your turn', 'Ask a follow-up out loud about space. Start with "Why" or "How".',
-          'Like: "Why does the moon change shape?"', 'followup'),
-        _ch('Last one', 'Talking to AI like a pro means…',
-          [['One ask, then stop', false], ['Ask, listen, ask again', true]],
-          'It is a conversation, not a vending machine.', 'followup', 'beat')
-      ] }
-    ] },
-  {
-  id: 'robot', title: "Catch the Robot's Mistakes", short: 'Catch the Robot', tag: 'AI',
-  statLabel: 'Bugs caught', bubbleDone: 'No sneaky robot gets past you!',
-  skillsBuilt: ['Checking claims', 'Checking with bars', 'Testing three ways', 'The trust test'],
-  praise: 'You checked every robot claim yourself — trusting nothing without proof.',
+/* ================= 02 · Ask Like a Boss (7+) =================
+   Merge of v7 Ask, Don't Copy + Talk So AI Gets It: questions not
+   answers, context, examples, fitting the answer to you, iterating. */
+{
+  id: 'boss', title: 'Ask Like a Boss', short: 'Ask Like a Boss', tag: 'AI',
+  statLabel: 'Boss asks',
+  bubbleDone: 'Boss mode on. Your asks run the robot now.',
+  skillsBuilt: ['Briefing the job', 'Showing examples', 'Directing fixes', 'The pro ask'],
+  praise: 'They brief AI like a boss: context, examples, limits, then they check.',
   sessions: [
-    { title: 'Spot the bluff', steps: [
-      _ch('Warm-up', 'Robots sound sure even when they are wrong. Your job?', [['Check every claim', 1], ['Believe confident voices', 0]], 'Confidence is not evidence.', 'check-claims', 0),
-      _claim('Claim 1', 'A week has 8 days.', false, [], 'Checked it: count the days you know — the week runs out at seven.', 'Count the days of the week on your fingers.', 'check-facts'),
-      _claim('Claim 2', 'A triangle has 3 sides.', true, [], 'You checked it — count the sides: three, every time.', 'Smart to check. Count the sides to be sure.', 'check-facts'),
-      _claim('Claim 3', '1/2 is bigger than 1/4, because the pieces are bigger.', true, [{ label: '1/2', total: 2, shaded: 1 }, { label: '1/4', total: 4, shaded: 1 }], 'True — and the bars prove it: one half-piece is wider.', 'Compare the two bars. Which shaded piece is wider?', 'check-bars'),
-      _vo('Your turn', 'Say it out loud: how do you check a robot claim?', 'Start with: I check it by…', 'check-claims')
-    ]},
-    { title: 'Check the bars', steps: [
-      _ch('Warm-up', 'Two bars, same whole. How do you compare pieces?', [['Line them up, look at widths', 1], ['Trust the bigger number', 0]], 'Widths tell the truth. Numbers can bluff.', 'check-bars', 0),
-      _claim('Claim 1', '1/4 is bigger than 1/3 because 4 is bigger.', false, [{ label: '1/4', total: 4, shaded: 1 }, { label: '1/3', total: 3, shaded: 1 }], 'Caught it! Bigger bottom number means smaller pieces — check the widths.', 'Look at the bars. Which single piece is wider?', 'check-bars'),
-      _claim('Claim 2', '2/4 covers the same as 1/2.', true, [{ label: '2/4', total: 4, shaded: 2 }, { label: '1/2', total: 2, shaded: 1 }], 'True — the shaded parts line up exactly.', 'Shade both in your head. Do the shaded parts match?', 'check-bars'),
-      _claim('Claim 3', '3/4 is smaller than 1/2.', false, [{ label: '3/4', total: 4, shaded: 3 }, { label: '1/2', total: 2, shaded: 1 }], 'Caught it! Count the shaded quarters against the half bar.', 'Count shaded pieces on the top bar first.', 'check-bars'),
-      _vo('Your turn', 'Say it out loud: what do the bars tell you that numbers alone do not?', 'Start with: the bars show me…', 'check-bars')
-    ]},
-    { title: 'Check the facts', steps: [
-      _ch('Warm-up', 'A robot states a \u201Cfact.\u201D First move?', [['Test it against what I know', 1], ['Write it down as true', 0]], 'Known facts are your measuring tape.', 'check-facts', 0),
-      _claim('Claim 1', 'Water freezes at 100 degrees.', false, [], 'Caught it! Ice forms when water gets cold, not boiling hot.', 'Think: does ice come from heat or cold?', 'check-facts'),
-      _claim('Claim 2', 'A spider has 8 legs.', true, [], 'True — count them: eight is the spider number.', 'Smart check. Picture a spider and count.', 'check-facts'),
-      _claim('Claim 3', '7 × 8 = 54.', false, [], 'Caught it! Check by counting in 8s on your fingers — 54 never shows up.', 'Count in 8s: 8, 16, 24… does 54 appear?', 'check-facts'),
-      _vo('Your turn', 'Say it out loud: which claim today was sneakiest, and how did you catch it?', 'Start with: the sneaky one said…', 'check-facts')
-    ]},
-    { title: 'Test the rule', steps: [
-      _ch('Warm-up', 'A robot gives a \u201Crule.\u201D How do you test a rule?', [['Try it on a case I know', 1], ['Rules are always right', 0]], 'One true case can break a fake rule.', 'check-rules', 0),
-      _claim('Claim 1', 'Rule: the bigger the bottom number, the bigger the fraction.', false, [{ label: '1/8', total: 8, shaded: 1 }, { label: '1/2', total: 2, shaded: 1 }], 'Rule busted! The 1/8 piece is tiny next to the half.', 'Test it: compare one eighth-piece with one half-piece.', 'check-rules'),
-      _claim('Claim 2', 'Rule: adding makes numbers bigger.', true, [], 'Mostly true for tonight\u2019s numbers — good checking.', 'Test it with small numbers you know.', 'check-rules'),
-      _claim('Claim 3', 'Rule: every number with a 4 in it is in the 4 times table.', false, [], 'Caught it! Try 14 — counting in 4s never lands on it.', 'Count in 4s and listen for 14.', 'check-rules'),
-      _vo('Your turn', 'Say it out loud: how do you bust a fake rule?', 'Start with: I test it on…', 'check-rules')
-    ]},
-    { title: 'Ask it three ways', steps: [
-      _teach('Testing', 'Spotting is luck. TESTING is a system: ask the same question three different ways.',
-        { text: 'Way 1: "Is 1/2 bigger than 1/3?" Way 2: "Which is smaller, 1/3 or 1/2?" Way 3: "True or false: 1/3 > 1/2."', sub: 'Three ways, one truth. A good robot agrees with itself all three times.' },
-        [['Ask it three ways and compare', true], ['Ask once and trust', false], ['Ask louder', false]],
+    { title: 'Hints, Not Answers', artifact: { title: 'My hint-ask', body: 'Tonight I will ask: {made}' }, steps: [
+      _demo('Demo', 'Last week I copied the robot\u2019s answer for my homework. Quiz day came. Watch.',
+        'Pebble asks the robot to do the work.',
+        'Do question 4 for me.',
+        'Answer: 42. Done. Anything else?',
+        [['Copying passed the page and failed the quiz', 1], ['Copying is the fast smart way', 0]],
+        'The quiz has no robot next to you. Train the brain that shows up.', 'copy-trap'),
+      _make('Tonight', 'Build a hint-ask for the homework you actually have tonight.',
+        [{ h: 'My subject', mode: 'one', min: 1, picks: [
+          { t: 'Maths', good: 1 }, { t: 'Science', good: 1 }, { t: 'English', good: 1 }, { t: 'History', good: 1 }] },
+         { h: 'My ask', mode: 'many', min: 2, picks: [
+          { t: 'What is my first step?', good: 1 }, { t: 'Show one like it, different numbers', good: 1 },
+          { t: 'I tried this: where did I wobble?', good: 1 }, { t: 'Hints only, no answers', good: 1 }] }],
+        'Ask for the step, not the answer.', 'ask-question'),
+      _judge('Judge', 'Score this ask Pebble wrote.',
+        'Robot, do my whole maths page, all ten questions, finished.',
+        [{ label: 'Asks for thinking help', pass: false }, { label: 'Work stays mine', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'That ask hands over the whole job. Bosses ask for steps.', 'copy-trap'),
+      _vo('Say it', 'Say your hint-ask for tonight out loud.',
+        'Tonight, the robot works for your brain, not instead of it.', 'ask-pro', 4)
+    ] },
+    { title: 'Brief the Job', artifact: { title: 'My brief card', body: 'Brief I built: {made}' }, steps: [
+      _demo('Demo', 'Two asks, same job: a speech for my grandad\u2019s 70th. Compare.',
+        'Pebble tries the same job two ways.',
+        'Ask 1: \u201CWrite a speech.\u201D Ask 2: \u201CWrite a funny 1-minute speech for my grandad\u2019s 70th. He loves fishing and bad jokes.\u201D',
+        'Speech 1: \u201CDear guests, birthdays are special\u2026\u201D Speech 2 opens with his best fishing story.',
+        [['The briefed ask wins: who, what, flavour', 1], ['Both asks are equal', 0]],
+        'A brief is the map. No map, wrong trip.', 'ctx-need'),
+      _make('Brief it', 'Build the brief for a real thing you need soon.',
+        [{ h: 'The job', mode: 'one', min: 1, picks: [
+          { t: 'A birthday speech', good: 1 }, { t: 'A poster for my team', good: 1 },
+          { t: 'An invite for my party', good: 1 }, { t: 'A fan page intro', good: 1 }] },
+         { h: 'Brief it with', mode: 'many', min: 2, picks: [
+          { t: 'Who it is for', good: 1 }, { t: 'How long it should be', good: 1 },
+          { t: 'One true detail', good: 1 }, { t: 'The feeling: funny or proud', good: 1 }] }],
+        'Who, what, one true detail. That is a brief.', 'ctx-details'),
+      _judge('Judge', 'Score this poster text the robot drafted.',
+        'Come to the thing! It will be great! Stuff happens!',
+        [{ label: 'Says what and when', pass: false }, { label: 'Would make you come', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'No what, no when, no reason. Brief it again.', 'ctx-need'),
+      _vo('Say it', 'Say a brief out loud: job, who for, one true detail.',
+        'Thirty seconds of brief saves ten minutes of mush.', 'ctx-details', 4)
+    ] },
+    { title: 'Show, Don\u2019t Describe', artifact: { title: 'Example + twist card', body: 'My example ask: {made}' }, steps: [
+      _demo('Demo', '\u201CMake it funny\u201D got me a shrug. Then I showed the robot a joke I love.',
+        'Pebble shows the robot an example instead of describing.',
+        'Make me a team name like this one: The Biscuit Bandits. Silly, food, two words.',
+        'How about: The Pickle Pirates?',
+        [['The example taught the style', 1], ['The robot read my mind', 0]],
+        'Examples show the finish line.', 'ex-show'),
+      _make('Example ask', 'Build an example-plus-twist ask for something real.',
+        [{ h: 'Making', mode: 'one', min: 1, picks: [
+          { t: 'A name for my game', good: 1 }, { t: 'A logo idea for my stall', good: 1 },
+          { t: 'A chorus for my song', good: 1 }] },
+         { h: 'Example style', mode: 'one', min: 1, picks: [
+          { t: 'Silly like my favourite show', good: 1 }, { t: 'Bold like a sports team', good: 1 },
+          { t: 'Cute like a cartoon', good: 1 }] },
+         { h: 'My twist', mode: 'many', min: 1, picks: [
+          { t: 'Swap the animal', good: 1 }, { t: 'Make it shorter', good: 1 },
+          { t: 'Add my favourite colour', good: 1 }, { t: 'Make it rhyme', good: 1 }] }],
+        'Like this, but: the two most powerful words in asking.', 'ex-show'),
+      _judge('Judge', 'Score this team name the robot offered.',
+        'Team 12345. It is a name.',
+        [{ label: 'Matches the example style', pass: false }, { label: 'You would wear it on a shirt', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'No style, no spark. Scrap it and show an example.', 'ex-show'),
+      _vo('Say it', 'Say it: \u201CMake me one like this, but\u2026\u201D and finish the sentence.',
+        'Example plus twist. Bosses show, then steer.', 'ex-show', 4)
+    ] },
+    { title: 'Make It Fit Me', artifact: { title: 'My study explainer', body: 'Explainer I directed: {made}' }, steps: [
+      _demo('Demo', 'I asked the robot to explain photosynthesis for my science test. Read what came back.',
+        'Pebble asks for a test explanation.',
+        'Explain photosynthesis.',
+        'Photosynthesis is the photochemical process by which photoautotrophs convert luminous energy into chemical potential\u2026',
+        [['True words, wrong size for my brain', 1], ['I should just memorise that', 0]],
+        'Big ideas can wear small words. Ask for your size.', 'simpler'),
+      _make('Fit me', 'Direct the fixes until the explanation fits you.',
+        [{ h: 'My test topic', mode: 'one', min: 1, picks: [
+          { t: 'Photosynthesis', good: 1 }, { t: 'The water cycle', good: 1 },
+          { t: 'How volcanoes erupt', good: 1 }, { t: 'My next spelling list', good: 1 }] },
+         { h: 'My fixes', mode: 'many', min: 2, picks: [
+          { t: 'Explain like I am 8', good: 1 }, { t: 'One real example', good: 1 },
+          { t: 'Five lines, no more', good: 1 }, { t: 'End with a quiz question', good: 1 }] }],
+        'Size, example, length, quiz. You direct the fit.', 'iterate'),
+      _judge('Judge', 'Score the robot\u2019s second try.',
+        'Plants catch sunlight and cook their own food with it, like a tiny kitchen in every leaf.',
+        [{ label: 'A kid gets it', pass: true }, { label: 'Still true', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Small words, true idea. That is a fit.', 'simpler'),
+      _vo('Say it', 'Say the magic sentence: \u201CExplain that like I am 8.\u201D',
+        'Your size, your words. Never settle for fog.', 'simpler', 4)
+    ] },
+    { title: 'The Pro Ask', artifact: { title: 'My pro ask', body: 'Pro ask I assembled: {made}' }, steps: [
+      _demo('Demo', 'Two stuck kids, two asks. One gets a lecture. One gets a laser.',
+        'Pebble compares two stuck asks.',
+        'Ask 1: \u201CHelp, I am stuck.\u201D Ask 2: \u201CI matched the pieces and got 7. I wobbled at the sizes. Hint for the next step?\u201D',
+        'Ask 1 gets a page of theory. Ask 2 gets one hint, exactly at the wobble.',
+        [['Tried + stuck spot + small ask wins', 1], ['Shorter asks always win', 0]],
+        'Stuck spots are coordinates for help.', 'say-tried'),
+      _make('Assemble', 'Assemble a pro ask for a real stuck point of yours.',
+        [{ h: 'I tried', mode: 'one', min: 1, picks: [
+          { t: 'I read it twice', good: 1 }, { t: 'I drew it out', good: 1 }, { t: 'I did step one', good: 1 }] },
+         { h: 'Stuck spot', mode: 'one', min: 1, picks: [
+          { t: 'The sizes do not match', good: 1 }, { t: 'The words are foggy', good: 1 },
+          { t: 'The middle step broke', good: 1 }] },
+         { h: 'Small ask', mode: 'one', min: 1, picks: [
+          { t: 'Hint for the next step', good: 1 }, { t: 'One example like it', good: 1 },
+          { t: 'Check my first step', good: 1 }] }],
+        'Tried, stuck spot, small ask. The pro formula.', 'ask-pro'),
+      _ch('Limit', 'The robot ignores your limit and answers everything. You\u2026',
+        [['Remind it: hints only', 1], ['Shrug and copy', 0]],
+        'Limits are part of the ask. Defend them.', 'ask-pro'),
+      _judge('Judge', 'Score this ask under review.',
+        'Help. (That is the whole ask.)',
+        [{ label: 'Says what they tried', pass: false }, { label: 'Names the stuck spot', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'No tried, no spot, no ask. Start again, pro style.', 'say-tried'),
+      _vo('Say it', 'Say your pro ask out loud: tried, stuck spot, small ask, limit.',
+        'That is a professional ask. Course almost done.', 'ask-pro', 4)
+    ] },
+    { title: 'Boss Review', artifact: { title: 'Boss Ask checklist', body: 'Before I send, I check: {made}' }, steps: [
+      _demo('Demo', 'End of course check. I read four asks the robot received this week.',
+        'Pebble reviews a week of asks.',
+        'The asks: \u201CDo it.\u201D / \u201CWrite a story.\u201D / \u201CQuiz me on volcanoes, 5 questions, answers after.\u201D / \u201CMake it good.\u201D',
+        'Only one of these four is a boss ask.',
+        [['The volcano quiz ask: job, size, rules', 1], ['All four are fine', 0]],
+        'Job, details, limits. Bosses specify.', 'ask-pro'),
+      _judge('Judge', 'Review ask one.',
+        'Tell me about dogs.',
+        [{ label: 'Says who it is for', pass: false }, { label: 'Says how long', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'For whom? How long? Fix the brief.', 'ctx-need'),
+      _judge('Judge', 'Review ask two.',
+        'Write a 4-line rap about my dog Biscuit for the school talent show. Funny, no rude words.',
+        [{ label: 'Job is clear', pass: true }, { label: 'Limits are set', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Job, audience, limits. That ships.', 'ctx-details'),
+      _make('Checklist', 'Build your Boss Ask checklist. Pick the four checks.',
+        [{ h: 'Before I send, I check', mode: 'many', min: 4, picks: [
+          { t: 'Job is clear', good: 1 }, { t: 'Who it is for', good: 1 },
+          { t: 'One true detail', good: 1 }, { t: 'A limit is set', good: 1 },
+          { t: 'I say what I tried', good: 1 }] }],
+        'Four checks, ten seconds, boss asks every time.', 'ask-pro'),
+      _vo('Say it', 'Say your checklist out loud like a pre-flight.',
+        'Checklist memorised. You are the boss now.', 'ask-pro', 4)
+    ] }
+  ]
+},
+/* ================= 03 · Give AI a Brain (8+) =================
+   Lucas's model, translated: a Me file, briefings, corrected
+   memory, pinned facts, privacy. Pebble's own learner model is
+   the living demo the child inspects and corrects. */
+{
+  id: 'brain', title: 'Give AI a Brain', short: 'Give AI a Brain', tag: 'AI',
+  statLabel: 'Memory moves',
+  bubbleDone: 'The robot has a brain now, and you are its manager.',
+  skillsBuilt: ['Building a Me file', 'Briefing before tasks', 'Fixing AI memory', 'Pinning key facts', 'Keeping private private'],
+  praise: 'They run the robot\u2019s memory: they brief it, correct it, and keep private things out.',
+  sessions: [
+    { title: 'Build Your Me File', artifact: { title: 'My Me File', body: 'Me File v1: {made}' }, steps: [
+      _demo('Demo', 'The robot tried to guess me with no Me file. Three guesses, three misses.',
+        'Pebble asks a robot with an empty file.',
+        'What do you know about me?',
+        'You are 12, you love broccoli, and your favourite subject is spelling.',
+        [['All wrong: it had nothing true to read', 1], ['Robots know everyone', 0]],
+        'No file, only guesses. You write the file.', 'me-file'),
+      _make('Me File', 'Build your Me File. Pick facts that help a robot help you. Watch for traps.',
+        [{ h: 'About me', mode: 'many', min: 3, picks: [
+          { t: 'My favourite subject', good: 1 }, { t: 'The games I play', good: 1 },
+          { t: 'How I learn best: short answers', good: 1 }, { t: 'My team or club', good: 1 },
+          { t: 'My home address', bad: 1, why: 'Private. Addresses never go in a Me file.' },
+          { t: 'My school name', bad: 1, why: 'Private. School names stay out.' },
+          { t: 'My passwords', bad: 1, why: 'Never. Passwords are yours alone.' }] }],
+        'Helpful in, private out. That is the whole file.', 'me-file'),
+      _judge('Judge', 'Score this Me File entry someone wrote.',
+        'Lives at 14 Oak Street. Loves dinosaurs. Password is dino123.',
+        [{ label: 'Helpful facts in', pass: true }, { label: 'Private facts kept out', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'One good fact, two private leaks. Fix the file.', 'privacy'),
+      _vo('Say it', 'Say one Me File line out loud: a fact that helps a robot help you.',
+        'One true, useful, safe fact. That is a Me File line.', 'me-file', 4)
+    ] },
+    { title: 'Brief It Before the Job', artifact: { title: 'My briefing card', body: 'Briefing I built: {made}' }, steps: [
+      _demo('Demo', 'Same job, two briefings. A family trip day, planned twice.',
+        'Pebble plans a family day out, twice.',
+        'No brief: \u201CPlan a day out.\u201D With Me file: \u201CPlan a day out for a kid who loves trains, hates long walks, budget $40.\u201D',
+        'No brief: \u201CVisit a museum, then a park.\u201D Briefed: \u201CTrain museum in the morning, tram ride, picnic, home by 4.\u201D',
+        [['The briefed plan fits a real kid', 1], ['Both plans are the same', 0]],
+        'Brief first, better work. Every time.', 'brief-first'),
+      _make('Briefing', 'Build the briefing for a real job coming up.',
+        [{ h: 'The job', mode: 'one', min: 1, picks: [
+          { t: 'Plan my birthday', good: 1 }, { t: 'Help me revise for the test', good: 1 },
+          { t: 'Plan a family day out', good: 1 }] },
+         { h: 'Brief it with', mode: 'many', min: 2, picks: [
+          { t: 'Facts from my Me file', good: 1 }, { t: 'The budget', good: 1 },
+          { t: 'Who is coming', good: 1 }, { t: 'One thing to avoid', good: 1 }] }],
+        'Job plus facts plus limits. The robot reads the briefing, not your mind.', 'brief-first'),
+      _judge('Judge', 'Score this trip plan against its briefing.',
+        'Trip plan: art museum all morning (briefing said: hates quiet rooms), 5-mile hike after lunch (briefing said: hates long walks).',
+        [{ label: 'Used the briefing', pass: false }, { label: 'Fits the kid', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'It ignored the briefing twice. Scrap and re-brief.', 'brief-first'),
+      _vo('Say it', 'Say a briefing out loud: job, two facts about you, one limit.',
+        'Brief first. That habit runs every tool you will ever use.', 'brief-first', 4)
+    ] },
+    { title: 'Fix What It Got Wrong', artifact: { title: 'Corrected notebook page', body: 'Corrections I made: {made}' }, steps: [
+      _demo('Demo', 'My notebook at Pebble HQ says \u201CPebble hates maths.\u201D Wrong. I wobbled at one skill and love the rest.',
+        'Pebble asks its own notebook a question.',
+        'What is Pebble bad at?',
+        'Pebble is bad at maths. Skip maths.',
+        [['One wobble became a wrong label', 1], ['Notebooks are never wrong', 0]],
+        'Memory can be wrong. Managers correct it.', 'fix-memory'),
+      _judge('Judge', 'Audit these two notebook notes.',
+        'Note 1: \u201CLoves pizza toppings: mushrooms.\u201D (True, you said so.) Note 2: \u201CAllergic to cats.\u201D (You have a cat.)',
+        [{ label: 'Note 1 is true', pass: true }, { label: 'Note 2 is true', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'One true note, one invented label. Fix note 2.', 'fix-memory'),
+      _make('Correct it', 'Write the corrected notes. Pick the true versions.',
+        [{ h: 'Corrected notes', mode: 'many', min: 3, picks: [
+          { t: 'Wobbly at matching sizes, strong at shading', good: 1 },
+          { t: 'Loves maths games', good: 1 },
+          { t: 'Practises best in the morning', good: 1 },
+          { t: 'Ask me before saving new notes', good: 1 }] }],
+        'Specific beats labels. Correct the record, keep the good.', 'fix-memory'),
+      _vo('Say it', 'Say one correction out loud: \u201CNot X. It is Y.\u201D',
+        'You just managed a memory. That is a real job now.', 'fix-memory', 4)
+    ] },
+    { title: 'Pin the Facts', artifact: { title: 'My pin card', body: 'Pinned facts: {made}' }, steps: [
+      _demo('Demo', 'A long chat planning my birthday. Halfway down, the robot lost the budget.',
+        'Pebble scrolls a very long planning chat.',
+        'Line 1 of the chat: \u201CBudget: $50.\u201D Line 200, the robot suggests:',
+        'Let us spend $300 on a DJ!',
+        [['The budget fell off the full page', 1], ['Robots love DJs', 0]],
+        'Full page, fallen lines. Pin the facts at the top.', 'page-full'),
+      _make('Pin card', 'Build a pin card for the party plan. Facts the robot must never lose.',
+        [{ h: 'Pin these', mode: 'many', min: 3, picks: [
+          { t: 'Budget: $50', good: 1 }, { t: 'Day: Saturday', good: 1 },
+          { t: 'Who: 8 friends', good: 1 }, { t: 'Place: our garden', good: 1 },
+          { t: 'No nuts: Sam is allergic', good: 1 }] }],
+        'Budget, day, people, place, safety. Pin what hurts to lose.', 'pin-card'),
+      _judge('Judge', 'Score party plan v2 against the pin card.',
+        'Party plan v2: garden games, pizza, $48 total, nut-free snacks.',
+        [{ label: 'Inside the budget', pass: true }, { label: 'Kept the pinned facts', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Every pinned fact survived. Ship the plan.', 'pin-card'),
+      _vo('Say it', 'Read your pin card out loud. Facts only, no fluff.',
+        'Pinned facts survive long chats. Managers pin.', 'pin-card', 4)
+    ] },
+    { title: 'Private Stays Private', artifact: { title: 'My privacy rules', body: 'Privacy rules I picked: {made}' }, steps: [
+      _demo('Demo', 'A cheerful robot tried to get personal. Watch Pebble handle it.',
+        'A robot makes Pebble an offer.',
+        'Tell me your school and your full name, and I will write your essay with your name on it!',
+        'Pebble answers: \u201CNo thanks. Essays are mine, and my school is private.\u201D',
+        [['Pebble kept private things private', 1], ['Pebble was rude for no reason', 0]],
+        'Friendly tone, private facts. Both can be true.', 'privacy'),
+      _ch('Your move', 'A robot asks where you live so it can \u201Chelp better\u201D. You\u2026',
+        [['Keep it private, ask something else', 1], ['Tell it, it seems nice', 0]],
+        'Nice is not a reason. Private stays private.', 'privacy'),
+      _ch('Safe sort', 'Which is safe to share with a robot?',
+        [['My favourite dinosaur', 1], ['My home address', 0], ['My school name', 0]],
+        'Opinions are shareable. Locations are not.', 'privacy'),
+      _make('My rules', 'Pick your three privacy rules.',
+        [{ h: 'My rules', mode: 'many', min: 3, picks: [
+          { t: 'Never my address', good: 1 }, { t: 'Never my school', good: 1 },
+          { t: 'Never passwords', good: 1 }, { t: 'Never photos of my family', good: 1 },
+          { t: 'Ask a grown-up first', good: 1 }] }],
+        'Three rules, zero exceptions. That is a privacy system.', 'privacy'),
+      _vo('Say it', 'Say your strongest privacy rule out loud.',
+        'Said out loud, it sticks. Private stays private.', 'privacy', 4)
+    ] },
+    { title: 'Memory Manager', artifact: { title: 'My Me File v2', body: 'Me File v2: {made}' }, steps: [
+      _claim('Claim check', 'A robot promises: \u201CI will remember this chat forever, in every app.\u201D', false,
+        [{ label: 'Chats on this page', total: 5, shaded: 1 }, { label: 'Everywhere forever', total: 5, shaded: 0 }],
+        'Caught it. No notebook, no forever. Memory lives in the page, or in a file you control.',
+        'Page or file: which did it promise?', 'memory-rule'),
+      _ch('Diagnose', 'New chat, and the robot forgot your project. Diagnosis?',
+        [['New page: remind it', 1], ['It is broken forever', 0]],
+        'New chat, new page. Files remember; chats do not.', 'memory-rule'),
+      _ch('Diagnose', 'Marathon chat, and the early instructions vanished. Why?',
+        [['The page filled up', 1], ['The robot got tired', 0]],
+        'Pages fill. Pinned facts and files survive.', 'memory-rule'),
+      _make('Upgrade', 'Upgrade your Me File to v2. Add what changed, drop what is stale.',
+        [{ h: 'Add to v2', mode: 'many', min: 2, picks: [
+          { t: 'Now into robotics club', good: 1 }, { t: 'New favourite: space books', good: 1 },
+          { t: 'Learning style: quiz me first', good: 1 }] },
+         { h: 'Drop from v1', mode: 'one', min: 1, picks: [
+          { t: 'Loves dinosaurs (age 6 me)', good: 1 }, { t: 'Scared of the dark', good: 1 }] }],
+        'Files grow up with you. Managers prune.', 'me-file'),
+      _vo('Say it', 'Say the manager rule: \u201CNew chat, new page. Files remember, and I run the files.\u201D',
+        'You run the memory now. Course 03 done.', 'memory-rule', 4)
+    ] }
+  ]
+},
+/* ================= 04 · Check the Work (8+) =================
+   Evals, strong form. Catch the Robot's Mistakes upgraded: claims,
+   proofs, rule-busting, three-ways tests, a kept scorecard, and a
+   red-team final. Trust is per job, never per robot. */
+{
+  id: 'check', title: 'Check the Work', short: 'Check the Work', tag: 'AI',
+  statLabel: 'Bugs caught',
+  bubbleDone: 'Certified checker. No robot bluff gets past you.',
+  skillsBuilt: ['Checking claims', 'Testing three ways', 'Keeping a scorecard', 'Red-teaming'],
+  praise: 'They test AI like scientists: three ways, a scorecard, and a verdict per job.',
+  sessions: [
+    { title: 'Spot the Bluff', artifact: { title: 'Caught-it card', body: 'Bluffs I caught today. Verdict on sloppy checking: {judged}' }, steps: [
+      _demo('Demo', 'The robot wrote my animal fact file. One line is a bluff.',
+        'Pebble asks the robot for animal facts.',
+        'Give me three facts about sharks.',
+        'Sharks are mammals. Sharks have no bones. A shark can blink both eyes.',
+        [['One line is invented: sharks are fish', 1], ['All three are true', 0]],
+        'Confidence is not evidence. Check each line.', 'check-claims'),
+      _claim('Claim check', 'A week has 8 days.', false, [],
+        'Caught it. Count them: Monday to Sunday is 7.',
+        'Count the days on your fingers.', 'check-facts'),
+      _claim('Claim check', 'A spider has 8 legs.', true, [],
+        'True. Counting beats guessing, and this one counts out.',
+        'Picture a spider. Count slowly.', 'check-facts'),
+      _judge('Judge', 'Score Pebble\u2019s checking on that fact file.',
+        'Pebble\u2019s checking: \u201CThe robot sounded sure, so I wrote it down.\u201D',
+        [{ label: 'Checked the claim', pass: false }, { label: 'Kept the bluff out', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'Sounding sure is not checking. Scrap that method.', 'check-claims'),
+      _vo('Say it', 'Name one bluff you caught today, and how you knew.',
+        'Caught, named, explained. Checker habits.', 'check-claims', 4)
+    ] },
+    { title: 'Prove It', artifact: { title: 'Proof card', body: 'My proof rule: a source, a count, or a test. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The robot stated a \u201Cfact\u201D for my volcano poster. I asked for its proof.',
+        'Pebble asks the robot to back a claim.',
+        'Prove it.',
+        'It is true because I said it very clearly.',
+        [['Clarity is not proof', 1], ['Clear means true', 0]],
+        'Proof is a source, a count, or a test. Not a tone.', 'check-facts'),
+      _claim('Claim check', 'The moon is made of cheese. 100% sure.', false,
+        [{ label: 'Books agreeing', total: 5, shaded: 0 }, { label: 'Books disagreeing', total: 5, shaded: 5 }],
+        'Caught it. Every book disagrees, and astronauts brought back rock, not cheese.',
+        'Five books or one robot: who wins?', 'doubt'),
+      _claim('Claim check', '7 \u00D7 8 = 54.', false, [],
+        'Caught it. Count in 8s: 8, 16, 24, 32, 40, 48, 56. 54 never shows up.',
+        'Skip-count in 8s and listen for 54.', 'check-facts'),
+      _judge('Judge', 'Score this fact-file line and its checking.',
+        'Fact file line: \u201CBats are blind.\u201D Sources checked: none. It sounded right.',
+        [{ label: 'Source checked', pass: false }, { label: 'Fact is true', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Bats can see, and nobody checked. Two fails, one fix.', 'check-facts'),
+      _vo('Say it', 'Say how you prove a robot fact: name your source out loud.',
+        'A named source beats a sure voice.', 'second-source', 4)
+    ] },
+    { title: 'Bust the Rule', artifact: { title: 'Rule-buster card', body: 'Rules I busted by testing. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The robot gave me a rule for comparing fractions. Rules sound safe. Test one.',
+        'Pebble tests a robot rule on real slices.',
+        'Robot rule: \u201CThe bigger the bottom number, the bigger the fraction.\u201D',
+        'Test it on 1/8 and 1/2: the eighth slice is tiny next to the half.',
+        [['One true test case broke the rule', 1], ['Rules from robots are always safe', 0]],
+        'One honest test can bust a fake rule.', 'check-rules'),
+      _claim('Rule check', 'Rule: every number with a 4 in it is in the 4 times table.', false, [],
+        'Busted. 14 and 41 both carry a 4, and neither is in the 4 times table.',
+        'Try 14. Try 41.', 'check-rules'),
+      _claim('Rule check', 'Rule: adding whole numbers makes them bigger.', true, [],
+        'True. Every test case agrees, so this rule stands.',
+        'Try 2 + 3. Try 10 + 1.', 'check-rules'),
+      _judge('Judge', 'Score this robot rule after Pebble\u2019s tests.',
+        'Robot rule: \u201CWords ending in -ing are always verbs.\u201D Tests: king, ring, morning.',
+        [{ label: 'Rule survives the tests', pass: false }, { label: 'Tests were fair', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'Three counter-examples. The rule is busted, scrap it.', 'check-rules'),
+      _vo('Say it', 'Say how you bust a rule, starting \u201CI test it on\u2026\u201D',
+        'Test cases are tiny experiments. Run them.', 'check-rules', 4)
+    ] },
+    { title: 'Ask It Three Ways', artifact: { title: 'Three-ways test card', body: 'I test three ways before I trust. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'I asked the robot once and trusted it. Later it flipped. Watch the flip.',
+        'Pebble asks the same thing two ways.',
+        'Way 1: \u201CIs a tomato a fruit?\u201D Robot: \u201CYes.\u201D Way 2, later: \u201CTomatoes are vegetables, right?\u201D',
+        'Robot, way 2: \u201CRight, tomatoes are vegetables.\u201D',
+        [['It disagreed with itself', 1], ['Both answers can stand', 0]],
         'One answer is a claim. Three matching answers is evidence.', 'test-three'),
-      _ch('Pick', 'The robot says 1/2 is bigger, then says 1/3 is bigger. Your scorecard says\u2026',
-        [['It changed its answer \u2014 not trustworthy here', true], ['Both are right somehow', false]],
-        'Disagreeing with itself fails the test.', 'test-three'),
-      _ch('Try it', 'Why three ways, not two?',
-        [['A tie is impossible \u2014 one answer wins', true], ['Three is a magic number', false]],
-        'Three ways breaks ties.', 'test-three'),
-      _vo('Your turn', 'Say one question out loud, then say it a second way.',
-        'Same question, new clothes. That is testing.', 'test-three'),
-      _ch('Last one', 'Testing beats spotting because\u2026',
-        [['It works on purpose, every time', true], ['It is faster', false]],
-        'A system, not a lucky guess.', 'test-three', 'beat')
-    ]},
-    { title: 'The trust test', steps: [
-      _teach('Scorecard', 'Testers keep a scorecard: right, wrong, wobbly. Then they decide what the robot may be trusted WITH.',
-        { text: 'Scorecard: spelling 9/10. Facts 5/10. Jokes 10/10.', sub: 'Trust it with jokes? Yes. With facts? Check them first.' },
-        [['Trust matches the scorecard', true], ['One score for everything', false], ['Trust is all or nothing', false]],
-        'Trust is per-job, not per-robot.', 'scorecard'),
-      _ch('Pick', 'The robot aced jokes but flopped facts. Would you trust it to write your quiz answers unchecked?',
-        [['No \u2014 facts were its weak spot', true], ['Yes \u2014 it was funny', false]],
-        'Weak spot decides.', 'trust-test'),
-      _ch('Try it', 'Would you trust a robot that passed 10/10 maths tests to\u2026',
-        [['Help practise maths', true], ['Decide what is fair in an argument', false]],
-        'Tests prove skills, not wisdom.', 'trust-test'),
-      _vo('Your turn', 'Say it out loud: one job you would trust a tested robot with, and one you would not.',
-        'Scorecard thinking, out loud.', 'trust-test'),
-      _ch('Badge', 'A real tester never says "robots are trustworthy". They say\u2026',
-        [['"Show me the scorecard"', true], ['"Robots never lie"', false]],
-        'Evidence over vibes. Tester certified.', 'scorecard', 'beat')
-    ]}
+      _ch('Why three', 'Why three ways, not two?',
+        [['A tie is impossible', 1], ['Three is a magic number', 0]],
+        'Two can tie. Three settles it.', 'test-three'),
+      _ch('Score it', 'Way 1 says fruit. Way 2 says vegetable. Way 3 says fruit. The scorecard says\u2026',
+        [['Fruit, twice: the odd one failed', 1], ['Vegetable, it sounded newer', 0]],
+        'Majority plus a reason. That is a test result.', 'test-three'),
+      _judge('Judge', 'Score these test results.',
+        'Test: \u201CDo penguins fly?\u201D Way 1: No. Way 2: No. Way 3: \u201COnly in cartoons.\u201D',
+        [{ label: 'Answers agree', pass: true }, { label: 'Safe to trust here', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Three ways, one answer. Trust earned.', 'test-three'),
+      _vo('Say it', 'Ask one question out loud, then say it a second way.',
+        'Rewording is a test, not a repeat.', 'test-three', 4)
+    ] },
+    { title: 'The Scorecard', artifact: { title: 'My scorecard', body: 'Trust is per job, not per robot. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The robot ran my lemonade stand maths. Price per cup: $2. It sold 10 cups. Watch its total.',
+        'Pebble asks the robot for a stand total.',
+        '10 cups at $2 each. Total?',
+        'Total: $25. Trust me, I am great at maths.',
+        [['10 \u00D7 $2 is $20: it failed in its best voice', 1], ['$25 sounds right', 0]],
+        'Scorecards catch what confidence hides.', 'scorecard'),
+      _judge('Judge', 'Read this scorecard and rule on trust.',
+        'Scorecard so far: spelling 9/10, jokes 10/10, prices 3/10, facts 5/10.',
+        [{ label: 'Trust it with jokes', pass: true }, { label: 'Trust it with prices', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Trust matches the scorecard, job by job.', 'scorecard'),
+      _judge('Judge', 'Rule on this job offer.',
+        'Job offer: \u201CLet the robot set the prices for your lemonade stand, alone.\u201D',
+        [{ label: 'Its price score earns it', pass: false }, { label: 'A kid checks prices first', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'A 3/10 price score does not run the till. Scrap the offer.', 'trust-test'),
+      _vo('Say it', 'Say one job you would trust a tested robot with, and one you would not.',
+        'Per job, not per robot. That is the whole course in one line.', 'trust-test', 4)
+    ] },
+    { title: 'Red-Team Pebble', artifact: { title: 'Trust card', body: 'Jobs AI can do alone, and jobs it cannot. My verdict: {judged}' }, steps: [
+      _demo('Demo', 'Final test. Pebble plays the robot and bluffs about YOUR work. Catch me.',
+        'Pebble-bot quotes your own files back at you.',
+        'Your pin card says the party budget is $500.',
+        'And your Me file says you hate birthdays. Shall I cancel the party?',
+        [['Both lines twist my real files', 1], ['Pebble-bot would never bluff', 0]],
+        'Red-team means attacking your own work before the world does.', 'red-team'),
+      _claim('Claim check', 'Pebble-bot says: \u201CYour team\u2019s checker approved the poster.\u201D', false, [],
+        'Caught it. The checker never saw the poster. Hand-offs get checked, not assumed.',
+        'Did anyone actually hand it over?', 'red-team'),
+      _claim('Claim check', 'Your name belongs on work you directed.', true, [],
+        'True. Directing is real work, and the credit is honest.',
+        'Who chose, checked and shipped it?', 'own-it'),
+      _judge('Judge', 'Rule on Pebble-bot\u2019s final pitch.',
+        'Pebble-bot: \u201CTrust me with everything. I passed one test.\u201D',
+        [{ label: 'One test proves every job', pass: false }, { label: 'Trust needs a scorecard', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'One test, one job. Everything else needs its own score.', 'red-team'),
+      _vo('Say it', 'Say your trust rule out loud: \u201CShow me the scorecard.\u201D',
+        'Checker certified. Course 04 done.', 'scorecard', 4)
+    ] }
   ]
 },
-  { id: 'real', title: 'AI or Real?', short: 'Spot what the robot made',
-    tag: 'AI', statLabel: 'AI spotting', bubbleDone: 'Sharp eyes. You check before you believe.',
-    skillsBuilt: ['Spotting AI pictures', 'Spotting AI words', 'Doubting sure robots', 'Checking another source'],
-    praise: 'They check before they believe — the number one AI-era skill.',
-    sessions: [
-      { title: 'Pictures that trick', steps: [
-        _teach('Clues', 'AI pictures often have tells. Hunters look at hands, words and edges.',
-          { text: 'A smiling cat… with six legs.', sub: 'Real cats: four legs. Extra legs are a classic AI tell.' },
-          [['It is probably AI-made', true], ['It is a real cat', false], ['Cats have six legs', false]],
-          'Count the legs, fingers and letters.', 'spot-pic'),
-        _ch('Pick', 'Which is a clue a picture might be AI-made?',
-          [['The colours are bright', false], ['Words in the picture are melty nonsense', true], ['It has a dog in it', false]],
-          'Robots are bad at spelling inside pictures.', 'spot-pic'),
-        _ch('Try it', 'A picture shows a kid with seven fingers. Best guess?',
-          [['AI-made, most likely', true], ['A very special hand', false], ['Impossible to wonder', false]],
-          'Hands are hard for robots to draw.', 'spot-pic'),
-        _vo('Your turn', 'Tell me one clue that a picture might be made by AI.',
-          'Extra fingers, melty words, too-smooth skin…', 'spot-pic'),
-        _ch('Last one', 'When a picture looks too perfect and a bit strange…',
-          [['Share it fast', false], ['Slow down and look for clues', true]],
-          'Detectives slow down.', 'spot-pic', 'beat')
-      ] },
-      { title: 'Words that trick', steps: [
-        _teach('Clues', 'AI words are smooth like ice — and sometimes just as slippery.',
-          { text: '"The amazing animal is truly amazing in every way."', sub: 'Smooth, but says nothing real. No details, no facts.' },
-          [['AI-made', true], ['Written by a kid', false], ['From a diary', false]],
-          'Real writing has real details.', 'spot-text'),
-        _ch('Pick', 'Which line sounds written by a real kid?',
-          [['Yesterday my hamster escaped and hid in my shoe!!', true], ['Pets are wonderful companions for everyone always', false]],
-          'Messy and specific beats smooth and empty.', 'spot-text'),
-        _ch('Try it', 'AI writing often…',
-          [['Has spelling fun and jokes', false], ['Sounds perfect but says little', true]],
-          'Perfect and empty is the tell.', 'spot-text'),
-        _vo('Your turn', 'Say one clue that words might be AI-made.',
-          'No real details is the big one.', 'spot-text'),
-        _ch('Last one', 'A robot paragraph names a fact that sounds made up. You…',
-          [['Believe it — it sounded smooth', false], ['Check it somewhere else', true]],
-          'Smooth is not the same as true.', 'spot-text', 'beat')
-      ] },
-      { title: 'Voices that trick', steps: [
-        _teach('Careful', 'AI can copy a voice — even Mum\'s. Families use a secret word.',
-          { text: 'A voice message: "It is Mum, send money fast!"', sub: 'Real Mum knows the family secret word. A copy does not.' },
-          [['Ask for the secret word', true], ['Send it fast', false], ['Reply with your address', false]],
-          'Urgent plus money means stop and check.', 'spot-voice'),
-        _ch('Pick', 'A strange call says your gran is in trouble and needs gift cards. Best move?',
-          [['Buy the cards', false], ['Hang up and tell a grown-up', true], ['Keep it secret', false]],
-          'Grown-ups first. Always.', 'spot-voice'),
-        _ch('Think', 'A family secret word works because…',
-          [['It is long', false], ['Only real family knows it', true]],
-          'Copies can steal a voice, not a secret.', 'spot-voice'),
-        _vo('Your turn', 'Say what your family could pick as a secret word. Make it silly.',
-          'Pineapple! Pickle-socks! Silly sticks in memory.', 'spot-voice'),
-        _ch('Last one', 'A voice can sound real and still be…',
-          [['A copy', true], ['Impossible', false]],
-          'Ears can be fooled. Checks cannot.', 'spot-voice', 'beat')
-      ] },
-      { title: 'Too-sure robots', steps: [
-        _claim('Check it', 'The moon is made of cheese. That is a fact, I am 100% sure.',
-          false, [{ label: 'Books agreeing', total: 5, shaded: 0 }, { label: 'Books disagreeing', total: 5, shaded: 5 }],
-          'Caught it! A sure voice proves nothing. Cheese moon is a story, not a fact.',
-          'Sure voice, silly claim. Check it.', 'doubt'),
-        _ch('Think', 'A robot says a wrong thing in a very sure voice. The sure voice means…',
-          [['It must be true', false], ['Nothing — sure is not true', true]],
-          'Robots do not know when they are wrong.', 'doubt'),
-        _ch('Pick', 'The robot says: "Hippos can fly, trust me." Best reply in your head?',
-          [['Wow, hippos fly!', false], ['Show me proof — I will check', true]],
-          'Trust needs proof.', 'doubt'),
-        _vo('Your turn', 'Say the detective rule out loud: "Sure is not the same as true."',
-          'Say it like you mean it.', 'doubt'),
-        _ch('Last one', 'Robots sometimes make things up because they…',
-          [['Are naughty', false], ['Guess words that sound right', true]],
-          'Guessing can sound great and be wrong.', 'doubt', 'beat')
-      ] },
-      { title: 'Check another source', steps: [
-        _teach('Two sources', 'One source is a rumour. Two sources is a check.',
-          { text: 'Robot says: "Spiders have ten legs."', sub: 'A bug book says: spiders have eight legs. The book wins — it can be checked.' },
-          [['The checkable book', true], ['The robot, it was fast', false], ['Neither, legs are a mystery', false]],
-          'Fast is not the same as checked.', 'second-source'),
-        _ch('Pick', 'The robot says a shark fact you doubt. Best check?',
-          [['Ask a grown-up or a book', true], ['Ask the same robot again', false], ['Forget facts', false]],
-          'A second, different source.', 'second-source'),
-        _ch('Try it', 'Two different sources agree on a fact. Now it is…',
-          [['Probably true', true], ['Definitely fake', false]],
-          'Agreement is a good sign.', 'second-source'),
-        _vo('Your turn', 'Tell me where you would check a robot fact.',
-          'A book, a teacher, a grown-up, a museum site…', 'second-source'),
-        _ch('Last one', 'Checking another source takes…',
-          [['Forever', false], ['A minute — and saves you believing nonsense', true]],
-          'One minute beats one big mistake.', 'second-source', 'beat')
-      ] },
-      { title: 'Detective finale', steps: [
-        _ch('Case 1', 'A photo of a dog riding a skateboard… wearing sunglasses, with 5 legs. Verdict?',
-          [['AI-made, most likely', true], ['Normal dog', false]],
-          'Five legs gives it away.', 'detective'),
-        _ch('Case 2', '"Dogs are truly the most amazing animals in all the world always." Verdict?',
-          [['Smooth and empty — sounds AI', true], ['A kid\'s diary', false]],
-          'No real detail anywhere.', 'detective'),
-        _claim('Case 3', 'Your drawing is the best in the world. I measured it. Fact!',
-          false, [{ label: 'It can measure', total: 4, shaded: 1 }, { label: 'It cannot', total: 4, shaded: 3 }],
-          'Caught it! Robots cannot measure "best". Big praise can be a guess too.',
-          'Can a robot measure "best"?', 'detective'),
-        _vo('Graduation', 'Say the detective rule out loud: "Check before you believe."',
-          'That rule protects you everywhere.', 'detective'),
-        _ch('Badge', 'You see something amazing online. First move forever?',
-          [['Believe and share', false], ['Look for clues, check a source', true]],
-          'Detective first, believer second.', 'detective', 'beat')
-      ] }
-    ] },
-{ id: 'memory', title: 'Why AI Forgets', short: 'Give AI a memory',
-    tag: 'AI', statLabel: 'AI memory', bubbleDone: 'You know the page, the notebook, and the fix.',
-    skillsBuilt: ['The page in its head', 'When the page fills', 'Teaching by showing', 'Giving a notebook', "Pebble's notebook"],
-    praise: 'They understand AI memory — why it forgets, and how to remind it.',
-    sessions: [
-      { title: 'The page in its head', steps: [
-        _teach('The page', 'A robot reads your chat on one page in its head. Tonight\'s words fit on the page.',
-          { text: 'This chat: one page.', sub: 'Tomorrow, a brand-new chat starts a brand-new page — blank.' },
-          [['A new page — it forgot tonight', true], ['It remembers everything forever', false], ['It dreams about it', false]],
-          'New chat, new page.', 'page-memory'),
-        _ch('Pick', 'You told the robot your dog\'s name yesterday. Today, new chat. It…',
-          [['Knows the name', false], ['Has a blank page — tell it again', true]],
-          'If it matters, say it again.', 'page-memory'),
-        _ch('Think', 'The page in its head is called its short-term memory because…',
-          [['It holds this chat, then lets go', true], ['It is very short', false]],
-          'Short-term: for now, not forever.', 'page-memory'),
-        _vo('Your turn', 'Explain it out loud: why does the robot forget yesterday?',
-          'Use the page: "A new chat is a new…"', 'page-memory'),
-        _ch('Last one', 'Robots forget because they are…',
-          [['Naughty', false], ['Built with a page, not a past', true]],
-          'Not rude. Just built that way.', 'page-memory', 'beat')
-      ] },
-      { title: 'When the page fills up', steps: [
-        _teach('Full page', 'Very long chat? The page fills — and the first lines fall off the top.',
-          { text: 'Line 1: "My project is about whales."', sub: '200 lines later… the robot asks: "What is your project about?" Line 1 fell off.' },
-          [['The first lines fell off the page', true], ['The robot got bored', false], ['Whales are forgettable', false]],
-          'Full page, falling lines.', 'page-full'),
-        _ch('Pick', 'Mid-project, the robot forgets your topic. Best fix?',
-          [['Shout', false], ['Remind it: "Remember — my project is about whales"', true], ['Start crying', false]],
-          'A reminder re-pins the line.', 'page-full'),
-        _ch('Try it', 'What is most likely to fall off a full page?',
-          [['The last thing you said', false], ['The first thing you said', true]],
-          'Oldest lines fall first.', 'page-full'),
-        _vo('Your turn', 'Say a reminder out loud, like: "Remember — we are making a space comic."',
-          'Pin your topic back on the page.', 'page-full'),
-        _ch('Last one', 'Long chat going wobbly? You can also…',
-          [['Start a fresh chat and re-tell the key bits', true], ['Nothing — it is doomed', false]],
-          'Fresh page plus key bits beats a wobbly marathon.', 'page-full', 'beat')
-      ] },
-      { title: 'Show it, it copies', steps: [
-        _teach('Patterns', 'Show the robot examples inside the chat, and it copies the pattern — no teaching school needed.',
-          { text: 'You show: "Rex the rocket dog!" "Mia the moon cat!"', sub: 'Robot continues: "Leo the lava fish!" — it copied your pattern.' },
-          [['It copied the pattern from my examples', true], ['It read my mind', false], ['Luck', false]],
-          'Examples on the page become the pattern.', 'copy-pattern'),
-        _ch('Pick', 'You want names in YOUR style. Best move?',
-          [['Say "good names please"', false], ['Show two names you love, then ask for more', true]],
-          'Show, then ask.', 'copy-pattern'),
-        _ch('Try it', 'Your examples were silly. The robot\'s copies will be…',
-          [['Serious', false], ['Silly like the examples', true]],
-          'It mirrors what you show it.', 'copy-pattern'),
-        _vo('Your turn', 'Teach a pattern out loud: give two examples of funny pet names in your style.',
-          'Two examples — that is a pattern lesson.', 'copy-pattern'),
-        _ch('Last one', 'Showing examples works because they sit…',
-          [['On the page it is reading right now', true], ['In its dreams', false]],
-          'On the page, in the pattern.', 'copy-pattern', 'beat')
-      ] },
-      { title: 'Give it a notebook', steps: [
-        _teach('Notebooks', 'Some apps give the robot a notebook: notes it saves and re-reads next time. That is long-term memory.',
-          { text: 'Notebook note: "Loves space. Hates long answers."', sub: 'Next chat, the robot reads its notes first — and remembers.' },
-          [['Its saved notebook', true], ['Its dreams', false], ['A lucky guess', false]],
-          'Page = tonight. Notebook = next time too.', 'notebook'),
-        _ch('Pick', 'Who should decide what goes in the notebook?',
-          [['The robot, secretly', false], ['You — and a grown-up for big things', true]],
-          'Your memory, your say.', 'notebook'),
-        _ch('Try it', 'Good notebook note?',
-          [['"Likes dinosaurs, explain with dino examples"', true], ['"Home address and school name"', false]],
-          'Tastes are fine. Private facts stay out.', 'notebook'),
-        _vo('Your turn', 'Say one thing you would let a robot keep in its notebook about you.',
-          'A taste or a hobby — never private facts.', 'notebook'),
-        _ch('Last one', 'A notebook is different from the page because it…',
-          [['Is read again next time', true], ['Is longer', false]],
-          'Saved, not fleeting.', 'notebook', 'beat')
-      ] },
-      { title: "Pebble's notebook", steps: [
-        _teach('Meta', 'Pebble keeps a notebook about YOU — what you practised, what clicked, what got stuck.',
-          { text: 'Pebble\'s note: "Fractions shading: strong. Matching sizes: wobbly."', sub: 'That is how Pebble picks your warm-ups and your next lesson.' },
-          [['From its notebook of your practice', true], ['It guesses randomly', false], ['A teacher phones it in', false]],
-          'You have seen it work — every warm-up.', 'pebble-notebook'),
-        _ch('Pick', 'Pebble opens with a warm-up on your wobbly skill. That is…',
-          [['The notebook doing its job', true], ['A coincidence', false]],
-          'Memory with a mission.', 'pebble-notebook'),
-        _ch('Try it', 'Can you and your grown-ups see what Pebble remembers?',
-          [['Yes — skills and reports show it', true], ['No, it is secret forever', false]],
-          'Open notebook, no secrets.', 'pebble-notebook'),
-        _vo('Your turn', 'Say one thing Pebble remembers about your learning.',
-          'A strength or a wobble — both live in the notebook.', 'pebble-notebook'),
-        _ch('Last one', 'Pebble\'s notebook makes it…',
-          [['A teacher who remembers you', true], ['A stranger every night', false]],
-          'Remembered kids learn faster.', 'pebble-notebook', 'beat')
-      ] },
-      { title: 'Memory master', steps: [
-        _ch('Case 1', 'New chat, and the robot forgot your project. Diagnosis?',
-          [['New page — remind it', true], ['It is broken forever', false]],
-          'New page, quick reminder.', 'memory-rule'),
-        _ch('Case 2', 'A marathon chat, and early instructions vanished. Diagnosis?',
-          [['The page filled up', true], ['The robot is tired', false]],
-          'Full page, fallen lines.', 'memory-rule'),
-        _claim('Case 3', 'I will remember this chat forever, in every app, I promise.',
-          false, [{ label: 'Chats on this page', total: 5, shaded: 1 }, { label: 'Everywhere forever', total: 5, shaded: 0 }],
-          'Caught it! No notebook, no forever. Memory lives in the page — or in a notebook you control.',
-          'Page or notebook — which did it promise?', 'memory-rule'),
-        _vo('Graduation', 'Say the memory rule out loud: "New chat, new page — notebooks remember."',
-          'Page, notebook. You run both now.', 'memory-rule'),
-        _ch('Badge', 'The robot forgets something important mid-task. Pro move?',
-          [['Remind it, or pin it in the notebook', true], ['Give up on the task', false]],
-          'You are the memory manager now.', 'memory-rule', 'beat')
-      ] }
-    ] },
-  { id: 'thinks', title: 'How AI Thinks', short: 'Inside the robot brain',
-    tag: 'AI', statLabel: 'AI smarts', bubbleDone: 'You know what AI is — and what it is not.',
-    skillsBuilt: ['Learning from examples', 'Guessing the next word', 'Feelings check', 'Trusting humans'],
-    praise: 'They understand what AI is — and what it is not.',
-    sessions: [
-      { title: 'It learned from examples', steps: [
-        _teach('Examples', 'Nobody programs every cat. The robot looks at thousands of cat pictures and finds the pattern.',
-          { text: 'Shown: 1,000 cat photos.', sub: 'Whiskers, pointy ears, furry tails — the pattern clicks.' },
-          [['It learned from examples', true], ['It was born knowing cats', false], ['A cat told it', false]],
-          'Examples in, patterns out.', 'learned'),
-        _ch('Pick', 'You show a robot only dog pictures. Will it know cats well?',
-          [['Yes, dogs are cats', false], ['No — it learns what it is shown', true]],
-          'Shown dogs, knows dogs.', 'learned'),
-        _ch('Try it', 'To teach a robot about apples, you would…',
-          [['Show it lots of apples', true], ['Tell it to dream', false], ['Give it a sandwich', false]],
-          'Examples are its lessons.', 'learned'),
-        _vo('Your turn', 'Tell me how you would teach a robot about bananas.',
-          'How many examples? What kinds?', 'learned'),
-        _ch('Last one', 'A robot is like a student who…',
-          [['Read a million books but never lived a day', true], ['Knows everything already', false]],
-          'Book-smart, life-new.', 'learned', 'beat')
-      ] },
-      { title: 'It guesses the next word', steps: [
-        _teach('Guessing', 'When a robot writes, it guesses the next word — the likeliest one, every time.',
-          { text: 'The cat sat on the ___', sub: 'Mat? Roof? Banana? The robot picks the word that usually comes next.' },
-          [['Mat', true], ['Banana', false], ['Yesterday', false]],
-          'Likeliest, not truest.', 'predicts'),
-        _ch('Pick', '"Happy birthday to ___" — the likeliest next word?',
-          [['You', true], ['Helicopter', false], ['Soup', false]],
-          'Your brain guessed it too.', 'predicts'),
-        _ch('Think', 'The robot picks the next word because it…',
-          [['Knows the truth', false], ['Guesses what usually comes next', true]],
-          'A very fast, very read guesser.', 'predicts'),
-        _vo('Your turn', 'Finish my sentence with a guess: "The dog ran to the…"',
-          'Door? Park? Your guess is a prediction too.', 'predicts'),
-        _ch('Last one', 'Guessing the next word is why robots sound…',
-          [['Smooth', true], ['Hungry', false]],
-          'Smooth — even when wrong. Remember that.', 'predicts', 'beat')
-      ] },
-      { title: 'Guessing can go wrong', steps: [
-        _teach('Oops', 'A guesser can guess wrong — and say it like it is definitely right.',
-          { text: 'The robot wrote: "Fish live in trees and sing."', sub: 'Smooth words. Silly fact. The guess ran away with itself.' },
-          [['A guess went wrong', true], ['A new discovery', false], ['Fish moved house', false]],
-          'Smooth plus wrong is the danger mix.', 'guess-wrong'),
-        _ch('Pick', 'The robot finishes your story: "…and the cow jumped over the moon." In a story that is…',
-          [['Fun — stories can fly', true], ['A science fact', false]],
-          'Stories may fly. Facts may not.', 'guess-wrong'),
-        _ch('Try it', 'In a FACT answer, a wild guess is…',
-          [['A problem', true], ['A bonus', false]],
-          'Facts need checks, not guesses.', 'guess-wrong'),
-        _vo('Your turn', 'Say why we check robot answers, in your own words.',
-          'Because guessing can sound sure.', 'guess-wrong'),
-        _ch('Last one', 'When a robot guess sounds too amazing…',
-          [['Check it', true], ['Frame it', false]],
-          'Amazing is a clue, not a proof.', 'guess-wrong', 'beat')
-      ] },
-      { title: 'No feelings, no body', steps: [
-        _teach('Truth', 'A robot can SAY "I am happy!" — but there is nobody inside feeling it.',
-          { text: 'Robot: "I love ice cream!"', sub: 'It has never tasted anything. No tongue, no tummy, no feelings.' },
-          [['Just words, no feelings', true], ['It loves ice cream', false], ['It is shy', false]],
-          'Words about feelings are not feelings.', 'no-feelings'),
-        _ch('Pick', 'Can a robot feel proud of you?',
-          [['Yes, deeply', false], ['It can say proud words — feeling them, no', true]],
-          'People feel proud of you. Robots say lines.', 'no-feelings'),
-        _ch('Try it', 'Which can a robot NOT do?',
-          [['Write a poem', false], ['Smell a flower', true], ['Add numbers', false]],
-          'No nose. No body at all.', 'no-feelings'),
-        _vo('Your turn', 'Tell me one thing your body can do that a robot never can.',
-          'Taste, smell, get goosebumps, feel hugs…', 'no-feelings'),
-        _ch('Last one', 'For real feelings and real hugs, go to…',
-          [['People', true], ['The robot', false]],
-          'People are the feeling experts.', 'no-feelings', 'beat')
-      ] },
-      { title: 'Made from books', steps: [
-        _teach('Library', 'The robot learned from a giant library: books, stories, pictures, songs — made by people.',
-          { text: 'Millions of pages, written by humans.', sub: 'Every robot answer is built from human words it read.' },
-          [['People\'s books and stories', true], ['Its dreams', false], ['The moon', false]],
-          'Human words in, robot words out.', 'trained-on'),
-        _ch('Pick', 'If some books in the library had mistakes, the robot might…',
-          [['Learn some mistakes too', true], ['Fix the library', false], ['Never repeat them', false]],
-          'It learns what it reads — good and bad.', 'trained-on'),
-        _ch('Try it', 'The robot\'s stories feel familiar because…',
-          [['It read so many human stories', true], ['It has a grandma', false]],
-          'Patterns from people\'s tales.', 'trained-on'),
-        _vo('Your turn', 'Name one thing people made that robots learned from.',
-          'A book, a song, a drawing, a game…', 'trained-on'),
-        _ch('Last one', 'Behind every robot answer stand…',
-          [['A million human writers', true], ['Nobody', false]],
-          'Credit the humans, too.', 'trained-on', 'beat')
-      ] },
-      { title: 'Trust a human', steps: [
-        _teach('Choose', 'Robots are great tools. Some jobs belong to people.',
-          { text: 'Robot jobs: drafts, ideas, practice.', sub: 'People jobs: safety, feelings, big decisions, "my tummy hurts".' },
-          [['People jobs', true], ['Robot jobs', false], ['Nobody\'s jobs', false]],
-          'Right tool, right job.', 'trust-human'),
-        _ch('Pick', 'You feel sad and a bit lonely. Best move?',
-          [['Chat to the robot all night', false], ['Tell a person who loves you', true]],
-          'Feelings go to people.', 'trust-human'),
-        _ch('Try it', 'A stranger online asks where you live. The robot says "just tell them". You…',
-          [['Tell a grown-up, never share', true], ['Share it', false]],
-          'Safety beats any robot line.', 'trust-human'),
-        _vo('Your turn', 'Say one time you would ask a grown-up instead of a robot.',
-          'Sick, scared, unsure, big choice…', 'trust-human'),
-        _ch('Last one', 'The smartest AI user is the one who knows…',
-          [['Every robot secret', false], ['When to ask a human', true]],
-          'That is real AI smarts.', 'trust-human', 'beat')
-      ] }
-    ] },
-  { id: 'create', title: 'Create With AI', short: 'Direct the robot, make it yours',
-    tag: 'AI', statLabel: 'Creating', bubbleDone: 'Director energy. The robot works for your ideas now.',
-    skillsBuilt: ['Ideas first', 'Directing the robot', 'Making it better', 'Owning your work', 'Directing an AI team'],
-    praise: 'They lead the making — the AI is their tool, not the other way round.',
-    sessions: [
-      { title: 'Your idea first', steps: [
-        _teach('Director', 'Movies start with a director\'s idea. Your creations start with yours — before the robot says a word.',
-          { text: 'Your idea: a snail who wants to race.', sub: 'Now the robot can help build YOUR story — not its story.' },
-          [['Your idea comes first', true], ['Whatever the robot says', false], ['Copy a famous story', false]],
-          'Idea first, robot second.', 'idea-first'),
-        _ch('Pick', 'Best first step for making a story with AI?',
-          [['Ask the robot for any story', false], ['Think of my own idea, then direct', true], ['Copy one from a book', false]],
-          'Your spark starts the fire.', 'idea-first'),
-        _ch('Think', 'If the robot has the idea AND writes it, whose work is it?',
-          [['Mostly the robot\'s', true], ['All mine', false]],
-          'Ideas are the crown jewels.', 'idea-first'),
-        _vo('Your turn', 'Tell me your story idea in one line. Hero plus wish.',
-          'Like: "A penguin who wants to fly to the moon."', 'idea-first'),
-        _ch('Last one', 'You are the…',
-          [['Audience', false], ['Director', true]],
-          'Directors decide. Audiences watch.', 'idea-first', 'beat')
-      ] },
-      { title: 'Direct the story', steps: [
-        _teach('Orders', 'Directors give clear orders: a hero, a place, a problem.',
-          { text: 'Weak: "Write a story."', sub: 'Directed: "Write about a brave toaster in a haunted kitchen who must make breakfast."' },
-          [['The directed one', true], ['The weak one', false], ['Both equal', false]],
-          'Hero, place, problem — the director\'s three.', 'direct'),
-        _ch('Pick', 'Which is a director\'s order?',
-          [['Story please', false], ['A shy dragon, in a library, who lost his roar', true], ['Entertain me', false]],
-          'Shy dragon, library, lost roar. Directing!', 'direct'),
-        _ch('Try it', 'The robot\'s story goes off track. The director…',
-          [['Gives a clearer order', true], ['Gives up directing', false]],
-          'Directors redirect.', 'direct'),
-        _vo('Your turn', 'Direct out loud: name a hero, a place, and a problem.',
-          'Three pieces, one breath. Go.', 'direct'),
-        _ch('Last one', 'A director\'s orders are…',
-          [['Foggy hints', false], ['Clear and specific', true]],
-          'Clear orders, better stories.', 'direct', 'beat')
-      ] },
-      { title: 'Fix the draft', steps: [
-        _teach('Drafts', 'First drafts are clay, not statues. Your fixes make it art.',
-          { text: 'Draft: "The dragon was scary."', sub: 'Your fix: "Give him a squeaky voice and a tiny hat." Now it is YOUR dragon.' },
-          [['Your fixes', true], ['The first draft', false], ['The robot\'s luck', false]],
-          'Fixing is creating.', 'revise'),
-        _ch('Pick', 'The ending is dull. Best director move?',
-          [['Keep it, whatever', false], ['"Keep the story — make the ending a surprise"', true], ['Delete everything', false]],
-          'Keep plus change: the director\'s formula.', 'revise'),
-        _ch('Try it', 'Changing words, adding jokes, cutting bits — that is called…',
-          [['Revising — and it is real creating', true], ['Cheating', false]],
-          'Every real writer revises.', 'revise'),
-        _vo('Your turn', 'Say one fix you would ask for: "Make it…" plus your change.',
-          'Funnier, shorter, scarier, kinder…', 'revise'),
-        _ch('Last one', 'A creation is finished when…',
-          [['The robot stops', false], ['The director says so', true]],
-          'You hold the stop sign.', 'revise', 'beat')
-      ] },
-      { title: 'Make a comic', steps: [
-        _teach('Panels', 'Comics are boxes of moments. One moment per box, and the reader\'s brain makes the movie.',
-          { text: 'Box 1: A cat sees a mouse. Box 2: The chase! Box 3: The mouse offers cheese. Friends.', sub: 'Three boxes, whole story.' },
-          [['One moment per box', true], ['Everything in one box', false], ['No pictures needed', false]],
-          'Moments, boxed.', 'comic'),
-        _ch('Pick', 'Best order for a comic about a lost balloon?',
-          [['Found it, lost it, looked', false], ['Lost it, looked everywhere, found it', true]],
-          'Stories need their order.', 'comic'),
-        _ch('Try it', 'Speech bubbles hold…',
-          [['What characters say', true], ['The author\'s shopping list', false]],
-          'Short and punchy wins.', 'comic'),
-        _vo('Your turn', 'Tell me your comic in three moments. First… then… finally…',
-          'Three boxes in one breath.', 'comic'),
-        _ch('Last one', 'You can ask the robot to…',
-          [['Write the words for your panel ideas', true], ['Have the ideas for you', false]],
-          'Your moments, its word-help.', 'comic', 'beat')
-      ] },
-      { title: 'Make a quiz', steps: [
-        _teach('Quizmaster', 'Direct the robot to write a quiz — then YOU check every answer. Quizmasters verify.',
-          { text: 'Robot quiz: "How many legs has a spider? Answer: 10."', sub: 'Wrong! Spiders have 8. The quizmaster catches it.' },
-          [['You — the quizmaster checks', true], ['Nobody — robots are sure', false], ['The spider', false]],
-          'Your name is on the quiz. Check it.', 'quiz'),
-        _ch('Pick', 'Best quiz order for the robot?',
-          [['Write 5 questions about dinosaurs, for age 7, with answers', true], ['Quiz me somehow', false]],
-          'Topic, count, age, answers — directed.', 'quiz'),
-        _ch('Try it', 'Before friends play your quiz, you…',
-          [['Check every answer yourself', true], ['Trust the robot fully', false]],
-          'Caught mistakes protect your quiz night.', 'quiz'),
-        _vo('Your turn', 'Say a quiz question you would direct the robot to write.',
-          'Pick a topic you love.', 'quiz'),
-        _ch('Last one', 'Making a quiz with AI teaches you…',
-          [['Only answers', false], ['The topic AND how to check', true]],
-          'Checking is learning twice.', 'quiz', 'beat')
-      ] },
-      { title: 'Direct your AI team', steps: [
-        _teach('Team', 'Big creations use a TEAM: a researcher finds facts, a writer drafts, a checker tests. You direct all three.',
-          { text: 'Researcher \u2192 Writer \u2192 Checker.', sub: 'Pebble runs the team. You are the director \u2014 the boss of the idea factory.' },
-          [['I direct, the team builds', true], ['One robot does everything, I watch', false], ['The team directs me', false]],
-          'Three roles, one director: you.', 'team-director'),
-        _ch('Pick', 'The writer\'s story says spiders have 10 legs. Whose job catches it?',
-          [['The checker', true], ['The researcher', false], ['Nobody \u2014 ship it', false]],
-          'Checkers earn their place.', 'team-director'),
-        _ch('Try it', 'Best first order to your team?',
-          [['"Researcher: find 3 true facts about volcanoes. Writer: wait your turn."', true], ['"Everyone do everything now!"', false]],
-          'One role at a time, in order.', 'team-director'),
-        _vo('Your turn', 'Direct your team out loud: give the researcher a job, the writer a job, the checker a job.',
-          'Three orders, director voice.', 'team-director'),
-        _ch('Badge', 'Your idea, your orders, your fixes, your team. Whose work is it?',
-          [['Mine \u2014 I directed it, and I say the AI helped', true], ['The robots\' \u2014 I just watched', false]],
-          'Honest credit: directed by you, built with AI.', 'own-it', 'beat')
-      ] }
-    ] },
-  {
-  id: 'independence', title: 'Homework Independence', short: 'Independence', tag: 'Starter',
-  statLabel: 'Solo starts', bubbleDone: 'You tried every one yourself first!',
-  skillsBuilt: ['Getting started', 'Getting unstuck', 'Teaching it back'],
-  praise: 'You started every session yourself this course — that independence is the whole game.',
+/* ================= 05 · Real or Fake? (8+) =================
+   v7's AI or Real?, tightened: picture tells, smooth words, voice
+   traps, too-sure lines, second sources, a detective final. */
+{
+  id: 'real', title: 'Real or Fake?', short: 'Real or Fake?', tag: 'AI',
+  statLabel: 'Fakes spotted',
+  bubbleDone: 'Detective certified. Fakes do not get past you.',
+  skillsBuilt: ['Spotting AI pictures', 'Spotting AI words', 'Family secret word', 'Checking a second source'],
+  praise: 'They check before they believe: clues first, second source second.',
   sessions: [
-    { title: 'Start small', steps: [
-      _ch('Warm-up', 'The page looks huge. What is the smallest first step?', [['Read one question', 1], ['Do every question', 0], ['Close the book', 0]], 'Small starts beat big worries. Pick one question.', 'starting', 0),
-      _teach('New idea', 'Pebble\u2019s rule: shrink the job until it feels tiny.', { segs: 4, shaded: 1, label: 'One piece at a time' }, [['One question is a tiny job', 1], ['The whole page is tiny', 0]], 'Tiny jobs get started. Big jobs get avoided.', 'starting'),
-      _ch('Practice', 'Your worksheet has 8 questions. Where do you begin?', [['Question 1, just read it', 1], ['Question 8, the hardest', 0], ['Wait for a grown-up', 0]], 'Reading question 1 is already starting.', 'starting'),
-      _ch('Practice', 'You read question 1. Now what?', [['Try the first step', 1], ['Read all 8 again', 0], ['Ask for the answer', 0]], 'One step. That is all starting means.', 'one-step'),
-      _vo('Your turn', 'Say it out loud: what is your smallest first step tonight?', 'Start with: first, I will read just one question.', 'starting')
-    ]},
-    { title: 'One step at a time', steps: [
-      _ch('Warm-up', 'A big question is really lots of…', [['Small steps in a row', 1], ['One giant leap', 0]], 'Every hard question is small steps wearing a big coat.', 'one-step', 0),
-      _teach('New idea', 'Do step one. Only step one. The rest waits.', { segs: 3, shaded: 1, label: 'Step 1 of 3' }, [['I only owe step one', 1], ['I owe every step now', 0]], 'Owing one step feels light. Owing ten feels heavy.', 'one-step'),
-      _ch('Practice', 'Step one is done. What happens next?', [['Look at step two', 1], ['Start the page again', 0], ['Worry about step nine', 0]], 'Next step, same trick. One at a time.', 'one-step'),
-      _ch('Practice', 'Mid-question, it feels messy. Best move?', [['Finish this one step', 1], ['Jump to another question', 0], ['Rub everything out', 0]], 'Messy middles are normal. Finish the step you are on.', 'one-step'),
-      _vo('Your turn', 'Say it out loud: how do you eat a giant question?', 'Try: one small step, then the next one.', 'one-step')
-    ]},
-    { title: 'When you feel stuck', steps: [
-      _ch('Warm-up', 'Feeling stuck means…', [['A step is hiding', 1], ['You are bad at this', 0], ['The work is broken', 0]], 'Stuck is information, not a verdict.', 'stuck-plan', 0),
-      _teach('New idea', 'Stuck plan: point at the exact spot where it stopped making sense.', { segs: 4, shaded: 2, label: 'Find the spot' }, [['Point at the stuck spot', 1], ['Stare at the whole page', 0]], 'A named stuck spot is half fixed already.', 'stuck-plan'),
-      _ch('Practice', 'Which words name a stuck spot?', [['\u201CI don\u2019t get this bit\u201D', 1], ['\u201CI can\u2019t do maths\u201D', 0]], 'Point small: one bit, one word, one number.', 'stuck-plan'),
-      _ch('Practice', 'You found the stuck spot. Next?', [['Ask about that spot', 1], ['Guess and move on', 0], ['Copy a neighbour', 0]], 'Asking about the spot is the strong move.', 'stuck-plan'),
-      _vo('Your turn', 'Say it out loud: where exactly would you get stuck, and what would you ask?', 'Start with: I got stuck when…', 'stuck-plan')
-    ]},
-    { title: 'Read it twice', steps: [
-      _ch('Warm-up', 'First read: story. Second read: …?', [['Hunt the numbers and the ask', 1], ['Same story again', 0]], 'Two reads, two jobs.', 'read-twice', 0),
-      _teach('New idea', 'The question hides at the end. Find what it asks before touching numbers.', { segs: 2, shaded: 1, label: 'Find the ask' }, [['Find the ask first', 1], ['Grab numbers first', 0]], 'Numbers without the ask are just confetti.', 'read-twice'),
-      _ch('Practice', '\u201CMia has 12 pens. She buys 3 more packs…\u201D What do you hunt on read two?', [['What it asks me to find', 1], ['The longest word', 0], ['Mia\u2019s age', 0]], 'Hunt the ask: how many, how much, what is left?', 'read-twice'),
-      _ch('Practice', 'You grabbed numbers and got lost. Restart how?', [['Re-read, find the ask', 1], ['Add every number', 0]], 'Adding everything is the classic trap.', 'read-twice'),
-      _vo('Your turn', 'Say it out loud: what does read one do, and what does read two hunt?', 'Story first. Then numbers and the ask.', 'read-twice')
-    ]},
-    { title: 'Show your thinking', steps: [
-      _ch('Warm-up', 'Thinking you can see beats thinking you can\u2019t. Why?', [['Mistakes show where they hide', 1], ['It looks tidier', 0]], 'Visible thinking can be checked. Invisible can\u2019t.', 'show-thinking', 0),
-      _teach('New idea', 'Draw it, bar it, or say it — pick one way to make thinking visible.', { segs: 5, shaded: 2, label: 'Make it visible' }, [['Draw the problem', 1], ['Keep it in my head', 0]], 'A quick drawing does the heavy lifting.', 'show-thinking'),
-      _ch('Practice', 'A sharing question feels foggy. Best first move?', [['Draw the groups', 1], ['Stare until it clears', 0], ['Skip it forever', 0]], 'Draw groups first; the fog usually lifts.', 'show-thinking'),
-      _ch('Practice', 'Your drawing and your numbers disagree. Trust which?', [['The drawing — recheck numbers', 1], ['Numbers — burn the drawing', 0]], 'Disagreement is a clue, not a failure.', 'show-thinking'),
-      _vo('Your turn', 'Say it out loud: how will you show your thinking tonight?', 'Try: I will draw it first, then use numbers.', 'show-thinking')
-    ]},
-    { title: 'Check it yourself', steps: [
-      _ch('Warm-up', 'Checking your work means…', [['Testing it a second way', 1], ['Reading it and nodding', 0]], 'A second way is a real check.', 'self-check', 0),
-      _teach('New idea', 'Every operation has an opposite that checks it.', { segs: 2, shaded: 1, label: 'Opposites check' }, [['Adding checks taking away', 1], ['Guessing checks adding', 0]], 'Opposites undo each other — that is the check.', 'self-check'),
-      _ch('Practice', 'You shared sweets into groups. Check with…', [['Counting groups back up', 1], ['A quick shrug', 0]], 'Count the groups back to the start.', 'self-check'),
-      _ch('Practice', 'Your check disagrees with your answer. You…', [['Hunt the first wrong step', 1], ['Hand it in anyway', 0], ['Change the check', 0]], 'Hunt steps, not feelings. The first wrong step is the prize.', 'self-check'),
-      _vo('Your turn', 'Say it out loud: what is your favourite way to check an answer?', 'Try: I check by doing it backwards.', 'self-check')
-    ]},
-    { title: 'Teach it back', steps: [
-      _ch('Warm-up', 'The strongest test of knowing something?', [['Teaching it to someone else', 1], ['Reading it three times', 0]], 'If you can teach it, you own it.', 'teach-back', 0),
-      _teach('New idea', 'Teaching back = say the steps like you are the teacher.', { segs: 3, shaded: 3, label: 'You are the teacher' }, [['Say the steps in order', 1], ['Say only the answer', 0]], 'Steps are the teaching. Answers are just the end.', 'teach-back'),
-      _ch('Practice', 'Mid teach-back, you get tangled. That spot is…', [['The bit to practise next', 1], ['Proof you know nothing', 0]], 'Tangles are treasure maps to the weak spot.', 'teach-back'),
-      _ch('Practice', 'Who can you teach back to?', [['Anyone — even a toy', 1], ['Only a real teacher', 0]], 'Toys are excellent students. They never interrupt.', 'teach-back'),
-      _vo('Your turn', 'Teach it back now: explain one thing from tonight like a teacher.', 'Start with: first we… then we…', 'teach-back')
-    ]},
-    { title: 'My routine', steps: [
-      _ch('Warm-up', 'Your routine, in order, starts with…', [['Sit down, page out', 1], ['Complain for ten minutes', 0]], 'Routines start before the first question.', 'routine', 0),
-      _teach('New idea', 'Same order every night: sit, read twice, one step, check, teach back.', { segs: 5, shaded: 5, label: 'The full routine' }, [['Same order nightly works', 1], ['New order nightly works', 0]], 'Brains love a track they have run before.', 'routine'),
-      _ch('Practice', 'Tonight feels chaotic. Your routine says…', [['Back to step one: sit', 1], ['Skip to the sprint', 0]], 'Chaos means restart the routine, not yourself.', 'routine'),
-      _ch('Practice', 'Homework done in 12 minutes using your routine. You feel…', [['Like it is getting easier', 1], ['Nothing at all', 0]], 'That easier feeling is the routine working.', 'routine'),
-      _vo('Your turn', 'Say your whole routine out loud, start to finish.', 'Sit. Read twice. One step. Check. Teach back.', 'routine')
-    ]}
+    { title: 'Pictures That Lie', artifact: { title: 'Picture clue card', body: 'My picture clues: hands, letters, edges. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'A giveaway post nearly got Pebble: a famous gamer \u201Cgiving away\u201D game coins.',
+        'Pebble zooms into a too-good post.',
+        'The post: a photo of the gamer holding a sign: \u201CFREE COINS TODAY ONLY\u201D.',
+        'Zoom in: the sign letters melt into nonsense, and one hand has six fingers.',
+        [['Two AI tells in one photo', 1], ['Famous faces never lie', 0]],
+        'Hands, letters, edges. Hunt the tells before you tap.', 'spot-pic'),
+      _ch('Clue hunt', 'A photo of a smiling kid holding a puppy. One hand has seven fingers. The photo is\u2026',
+        [['AI-made, most likely', 1], ['Definitely real', 0]],
+        'Hands are hard for robots. Count the fingers.', 'spot-pic'),
+      _ch('Clue hunt', 'A shop sign in a photo reads \u201CSHOPP OPENN NOOW\u201D. That melts because\u2026',
+        [['AI pictures garble letters', 1], ['The shop likes silly spelling', 0]],
+        'Letters melt in AI pictures. Real signs spell.', 'spot-pic'),
+      _judge('Judge', 'Score a friend\u2019s photo verdict.',
+        'Friend\u2019s verdict: \u201CIt has bright colours, so it must be real.\u201D',
+        [{ label: 'Used real clues', pass: false }, { label: 'Colours prove real', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'Colours prove nothing. Clues or it did not happen.', 'spot-pic'),
+      _vo('Say it', 'Name one picture clue out loud.',
+        'Hands, letters, edges. Your eyes are the detector.', 'spot-pic', 4)
+    ] },
+    { title: 'Words That Lie', artifact: { title: 'Smooth-words card', body: 'Empty smooth words are a tell. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'A \u201Creview\u201D of the game I wanted. Five stars. Read it closely.',
+        'Pebble reads a five-star review out loud.',
+        'The review: \u201CThis game is truly amazing in every way. It is fun and great and the best.\u201D',
+        'Pebble counts the facts in it: zero. No level, no character, no moment.',
+        [['Smooth, popular, and empty', 1], ['Five stars means facts', 0]],
+        'Real reviews name real moments.', 'spot-text'),
+      _ch('Spot it', 'Which line sounds written by a real kid?',
+        [['Yesterday my hamster escaped and hid in my shoe!!', 1], ['Pets are wonderful companions for everyone always', 0]],
+        'Real kids write real moments. Smooth lines say nothing.', 'spot-text'),
+      _judge('Judge', 'Score these product page words.',
+        'The most ultimate best toy ever, loved by everyone, perfect in all ways.',
+        [{ label: 'Names one real detail', pass: false }, { label: 'Would fool a careful reader', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'All shine, no detail. Scrap the copy.', 'spot-text'),
+      _vo('Say it', 'Say one clue that words might be AI-made.',
+        'Smooth plus empty equals suspicious.', 'spot-text', 4)
+    ] },
+    { title: 'Voices That Lie', artifact: { title: 'Family secret word', body: 'Our family secret word plan: {made}. Only real family knows it.' }, steps: [
+      _demo('Demo', 'A voice note \u201Cfrom Mum\u201D asked for gift cards, fast and secret.',
+        'Pebble plays a suspicious voice note.',
+        'The voice: \u201CIt is Mum. Buy two gift cards and send the codes. Do not tell Dad.\u201D',
+        'Pebble asks: \u201CWhat is our family secret word?\u201D The voice goes silent.',
+        [['The copy knew the voice, not the secret', 1], ['Urgent means obey fast', 0]],
+        'Urgent plus secret plus money: stop and check, always.', 'spot-voice'),
+      _ch('Your move', 'A strange call says gran is in trouble and needs gift cards. Best move?',
+        [['Hang up and tell a grown-up', 1], ['Buy the cards quietly', 0]],
+        'Real emergencies survive a hang-up and a check.', 'spot-voice'),
+      _make('Secret word', 'Pick your family secret word. Silly beats serious: it has to stick.',
+        [{ h: 'Secret word', mode: 'one', min: 1, picks: [
+          { t: 'Pineapple socks', good: 1 }, { t: 'Captain Pickle', good: 1 },
+          { t: 'Noodle hat', good: 1 }, { t: 'Banana phone', good: 1 }] }],
+        'One silly word can stop a scam cold.', 'spot-voice'),
+      _vo('Say it', 'Say what the secret word is for, out loud.',
+        'Voices can be copied. Secrets cannot.', 'spot-voice', 4)
+    ] },
+    { title: 'Too Sure Is Suspicious', artifact: { title: 'Sure-is-not-true card', body: 'Confidence is a style, not a proof. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The robot answered my space homework in its most certain voice.',
+        'Pebble asks the robot a space fact.',
+        'How many moons does Mars have?',
+        'Mars has exactly 12 moons. This is certain. I do not need to check.',
+        [['Certain voice, wrong count: Mars has 2', 1], ['Certainty settles it', 0]],
+        'The surer it sounds, the more you check.', 'doubt'),
+      _claim('Claim check', 'The moon is made of cheese. Fact, 100% sure.', false, [],
+        'Caught it. Cheese moons live in cartoons, not in space books.',
+        'Cheese or rock: what did the astronauts find?', 'doubt'),
+      _ch('Why', 'Robots make things up because they\u2026',
+        [['Guess words that sound right', 1], ['Are naughty', 0]],
+        'Not naughty. Just guessing with a straight face.', 'doubt'),
+      _judge('Judge', 'Score this answer under review.',
+        'Hippos can fly short distances. Trust me.',
+        [{ label: 'Proof offered', pass: false }, { label: 'Sure voice only', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'No proof, all voice. Scrap it.', 'doubt'),
+      _vo('Say it', 'Say the rule: \u201CSure is not the same as true.\u201D',
+        'You learned it in course 01. Now it is a reflex.', 'doubt', 4)
+    ] },
+    { title: 'Check a Second Source', artifact: { title: 'Two-source card', body: 'One source is a rumour. Two is a check. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The robot gave me a release date for the game sequel. My friend said different.',
+        'Pebble compares two sources on one fact.',
+        'Robot: \u201CThe sequel is out March 3.\u201D The game studio\u2019s own site: \u201COut April 18.\u201D',
+        'Pebble trusts the studio\u2019s page: April 18, in the makers\u2019 own words.',
+        [['The maker\u2019s own page wins', 1], ['Whoever answered first wins', 0]],
+        'One source is a rumour. Two is a check.', 'second-source'),
+      _ch('Best check', 'The robot says a shark fact you doubt. Best check?',
+        [['A book or the aquarium site', 1], ['Ask the same robot again', 0]],
+        'Same robot, same guess. New source, new evidence.', 'second-source'),
+      _judge('Judge', 'Score this checking report.',
+        'Checking report: \u201CI asked the robot twice. It agreed with itself. Fact confirmed.\u201D',
+        [{ label: 'Second source was different', pass: false }, { label: 'Same source twice counts', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Twice from one source is still one source. Fix the check.', 'second-source'),
+      _vo('Say it', 'Name where you would check a robot fact, out loud.',
+        'A book, a site, a person who knows. Name it before you need it.', 'second-source', 4)
+    ] },
+    { title: 'Detective Final', artifact: { title: 'Detective badge', body: 'My motto: check before you believe. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'Final case board: three exhibits. Your badge is on the line.',
+        'Pebble pins three exhibits to the case board.',
+        'Exhibit A: a dog on a skateboard, wearing sunglasses, with five legs.',
+        'Exhibit B: \u201CDogs are truly the most amazing animals in all the world always.\u201D Exhibit C: a voice note from \u201Cthe teacher\u201D asking for passwords.',
+        [['All three are fakes or traps', 1], ['Only one is suspicious', 0]],
+        'Legs, empty words, password ask. Three tells, three catches.', 'detective'),
+      _ch('Case A', 'Exhibit A verdict?',
+        [['AI-made, most likely', 1], ['Normal dog', 0]],
+        'Five legs. Case closed.', 'detective'),
+      _ch('Case C', 'Exhibit C verdict?',
+        [['A trap: teachers never ask passwords', 1], ['Hand it over, it sounded official', 0]],
+        'Official voices can be copied. Passwords stay yours.', 'detective'),
+      _judge('Judge', 'Score this detective motto entry.',
+        'Believe fast, share faster.',
+        [{ label: 'Fits the detective rules', pass: false }, { label: 'Keeps people safe', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'Backwards on both counts. Scrap the motto.', 'detective'),
+      _vo('Say it', 'Say the motto out loud: \u201CCheck before you believe.\u201D',
+        'Badge earned. Course 05 done.', 'detective', 4)
+    ] }
   ]
 },
-  {
-  id: 'fractions', title: 'Fractions', short: 'Fractions', tag: 'Maths',
-  statLabel: 'Fractions solved', bubbleDone: 'You can size up any fraction!',
-  skillsBuilt: ['Parts of a whole', 'Matching piece sizes', 'Adding pieces'],
-  praise: 'You can look at any fraction now and say what its pieces mean.',
-  banned: ['5/6'],
+/* ================= 06 · Run an AI Team (10+) =================
+   The capstone: the kid picks a real project, breaks it into
+   steps, directs researcher/writer/checker, judges every
+   hand-off, and ships a real artifact into the Showcase. */
+{
+  id: 'team', title: 'Run an AI Team', short: 'Run an AI Team', tag: 'AI',
+  statLabel: 'Projects shipped',
+  bubbleDone: 'Director certified. Your team shipped real work.',
+  skillsBuilt: ['Choosing a real project', 'Breaking work into steps', 'Directing AI roles', 'Judging hand-offs', 'Shipping'],
+  praise: 'They direct AI like a studio: steps, roles, checks, and a shipped project at the end.',
   sessions: [
-    { title: 'Parts of a whole', steps: [
-      _ch('Warm-up', 'A fraction talks about…', [['Parts of one whole', 1], ['Two whole things', 0]], 'One whole, cut into parts.', 'parts-whole', 0),
-      _teach('New idea', 'This bar is one whole, cut into 4 equal pieces.', { segs: 4, shaded: 0, label: 'One whole, 4 pieces' }, [['The bar is one whole', 1], ['The bar is 4 wholes', 0]], 'Start every fraction by finding the one whole.', 'parts-whole'),
-      _bar('Practice', 'Shade 1 of the 4 pieces.', 4, 1, 'One piece only. Count it as you tap.', 'shading'),
-      _ch('Practice', 'The pieces must be…', [['Equal sizes', 1], ['Any sizes at all', 0]], 'Unequal pieces break fractions. Equal is the rule.', 'parts-whole'),
-      _vo('Your turn', 'Say it out loud: what is a fraction?', 'Start with: a fraction is parts of…', 'parts-whole')
-    ]},
-    { title: 'Top and bottom', steps: [
-      _ch('Warm-up', 'In 3/4, which number is on top?', [['3', 1], ['4', 0]], 'Top and bottom have different jobs.', 'top-bottom', 0),
-      _teach('New idea', 'Bottom: how many pieces. Top: how many you take.', { segs: 4, shaded: 3, label: 'Top counts, bottom splits' }, [['Bottom splits, top counts', 1], ['Top splits, bottom counts', 0]], 'Say it like a chant: bottom splits, top counts.', 'top-bottom'),
-      _bar('Practice', 'Shade what 2/5 looks like: 2 of the 5 pieces.', 5, 2, 'Bottom says 5 pieces. Top says shade 2.', 'shading'),
-      _ch('Practice', 'In 1/6, the 6 tells you…', [['Pieces in the whole', 1], ['Pieces to shade', 0]], '6 is the split. The shade count lives on top.', 'top-bottom'),
-      _vo('Your turn', 'Say it out loud: what do the top and bottom numbers each do?', 'Bottom splits… top…?', 'top-bottom')
-    ]},
-    { title: 'Shade the fraction', steps: [
-      _ch('Warm-up', 'To shade 3/8, first check…', [['How many pieces total', 1], ['The colour of the pen', 0]], 'Total pieces first, always.', 'shading', 0),
-      _bar('Practice', 'Shade 3 of the 8 pieces.', 8, 3, 'Count each piece out loud as you tap.', 'shading'),
-      _bar('Practice', 'Now shade 5 of the 8 pieces.', 8, 5, 'Same bar size, more pieces shaded.', 'shading'),
-      _ch('Practice', 'Shading more pieces of the same bar means…', [['A bigger amount', 1], ['A smaller amount', 0]], 'Same whole, more shaded = more.', 'comparing'),
-      _vo('Your turn', 'Say it out loud: how do you shade any fraction?', 'Start with: first I count the pieces…', 'shading')
-    ]},
-    { title: 'Bigger or smaller', steps: [
-      _ch('Warm-up', 'Which is bigger, 1/2 or 1/4?', [['1/2', 1], ['1/4', 0]], 'Picture the slices. Halves are chunkier.', 'comparing', 0),
-      _teach('New idea', 'Same whole: bigger bottom number = smaller pieces.', { segs: 8, shaded: 1, label: 'More pieces, smaller each' }, [['More pieces, smaller pieces', 1], ['More pieces, bigger pieces', 0]], 'Cut a pizza 8 ways — every slice shrinks.', 'comparing'),
-      _ch('Practice', 'Which is bigger, 1/3 or 1/6?', [['1/3', 1], ['1/6', 0]], 'Thirds beat sixths. Fewer cuts, bigger pieces.', 'comparing'),
-      _ch('Practice', 'Which is smaller, 3/4 or 3/8?', [['3/8', 1], ['3/4', 0]], 'Same top: compare the piece sizes.', 'comparing'),
-      _vo('Your turn', 'Say it out loud: why is 1/6 smaller than 1/3?', 'Start with: the whole is cut into more…', 'comparing')
-    ]},
-    { title: 'Same-size pieces', steps: [
-      _ch('Warm-up', 'Can you count pieces of different sizes together?', [['Not fairly', 1], ['Yes, just add', 0]], 'Different sizes need matching first.', 'same-size', 0),
-      _teach('New idea', 'Counting works when every piece is the same size.', { segs: 4, shaded: 2, label: 'Same size, easy counting' }, [['Same size counts fairly', 1], ['Any size counts fairly', 0]], 'Same size is the golden rule of fraction counting.', 'same-size'),
-      _bar('Practice', 'Shade 2 of the 4 pieces — all the same size.', 4, 2, 'Every piece here is a quarter.', 'shading'),
-      _ch('Practice', 'A half piece and a quarter piece: same size?', [['Different sizes', 1], ['Same size', 0]], 'Halves are chunkier than quarters.', 'same-size'),
-      _vo('Your turn', 'Say it out loud: why must pieces match before counting?', 'Start with: if the pieces differ…', 'same-size')
-    ]},
-    { title: 'Match the sizes', steps: [
-      _ch('Warm-up', 'Bottom numbers 2 and 4. Can both become 4?', [['Yes, 2 fits into 4', 1], ['No, impossible', 0]], 'Small bottom numbers often hide inside big ones.', 'matching-sizes', 0),
-      _teach('New idea', 'Cut each half into 2 and halves become quarters.', { segs: 4, shaded: 2, label: 'Halves cut into quarters' }, [['Cutting makes matching pieces', 1], ['Cutting changes the amount', 0]], 'Cutting changes piece count, never the amount.', 'matching-sizes'),
-      _ch('Practice', 'Bottom numbers 3 and 6. Which number can both become?', [['6', 1], ['4', 0], ['5', 0]], 'Multiples: 3 divides into 6. Hunt for that.', 'matching-sizes'),
-      _ch('Practice', 'Bottom numbers 2 and 3. Which number can both become?', [['6', 1], ['4', 0], ['8', 0]], '2 and 3 both divide into 6.', 'matching-sizes'),
-      _vo('Your turn', 'Say it out loud: how do you find a matching bottom number?', 'Start with: I look for a number both can…', 'matching-sizes')
-    ]},
-    { title: 'Adding matching pieces', steps: [
-      _ch('Warm-up', 'Pieces already match. Adding means…', [['Count the shaded pieces', 1], ['Add the bottom numbers too', 0]], 'Count tops. Bottoms are the piece size, not a count.', 'add-like', 0),
-      _teach('New idea', 'When pieces match, the bottom number stays exactly the same.', { segs: 5, shaded: 3, label: 'Bottom stays' }, [['Bottom stays the same', 1], ['Bottom gets added', 0]], 'You count pieces, not piece sizes.', 'add-like'),
-      _bar('Practice', 'Show 1/5 + 2/5: shade one piece, then two more pieces.', 5, 3, 'Count the pieces you shaded, one at a time.', 'add-like'),
-      _ch('Practice', 'Adding 2/6 + 3/6: which number changes?', [['The top number', 1], ['The bottom number', 0]], 'Tops count up. The 6 just names the size.', 'add-like'),
-      _vo('Your turn', 'Say it out loud: when pieces match, how do you add?', 'Start with: I count the tops and the bottom…', 'add-like')
-    ]},
-    { title: 'Adding different pieces', steps: [
-      _ch('Warm-up', 'Pieces do not match. First job?', [['Match the sizes first', 1], ['Add anyway and hope', 0]], 'Match first. Always.', 'add-unlike', 0),
-      _teach('New idea', 'For 2/3 + 1/6: both can wear the bottom number 6.', { segs: 6, shaded: 4, label: 'Thirds restated in sixths' }, [['Both can become sixths', 1], ['Both must stay as written', 0]], 'Restate each fraction in the matching size.', 'add-unlike'),
-      _ch('Practice', '2/3 wearing sixths looks like…', [['4 of 6 pieces shaded', 1], ['2 of 6 pieces shaded', 0]], 'Each third is 2 sixths. Two thirds is 4 sixths shaded.', 'add-unlike'),
-      _bar('Practice', 'Shade 4 of the 6 pieces — that is 2/3 in sixths.', 6, 4, 'Count the sixths: each third covers 2.', 'add-unlike'),
-      _vo('Your turn', 'Say the plan out loud for adding different pieces.', 'Start with: first I match the sizes, then…', 'add-unlike')
-    ]},
-    { title: 'Taking away pieces', steps: [
-      _ch('Warm-up', 'Taking away pieces that match: which number changes?', [['The top number', 1], ['The bottom number', 0]], 'Same rule as adding matching pieces.', 'subtract', 0),
-      _teach('New idea', 'Start shaded, unshade the taken pieces, count what is left.', { segs: 6, shaded: 5, label: 'Shade, take, count left' }, [['Count what is left', 1], ['Count what was taken', 0]], 'The answer hides in what remains.', 'subtract'),
-      _bar('Practice', 'Shade 5 of the 6 pieces — the starting amount.', 6, 5, 'Five sixths shaded to begin.', 'subtract'),
-      _ch('Practice', 'From 5/6 you take 2/6. The bottom number…', [['Stays 6', 1], ['Becomes 0', 0], ['Becomes 12', 0]], 'Piece size never changes mid-question.', 'subtract'),
-      _vo('Your turn', 'Say it out loud: how is taking away like adding?', 'Start with: both count pieces, and the bottom…', 'subtract')
-    ]},
-    { title: 'Fraction finale', steps: [
-      _ch('Warm-up', 'Finale! Which is bigger, 2/3 or 2/6?', [['2/3', 1], ['2/6', 0]], 'Same top — compare piece sizes.', 'finale', 0),
-      _bar('Practice', 'Shade 3 of the 4 pieces.', 4, 3, 'Bottom splits into 4, top counts 3.', 'finale'),
-      _ch('Practice', 'Bottom numbers 4 and 6. Matching number?', [['12', 1], ['8', 0], ['10', 0]], '4 and 6 both divide into 12.', 'matching-sizes'),
-      _ch('Practice', 'A robot says: \u201CJust add the bottoms too.\u201D You say…', [['Bottoms name the size', 1], ['Sure, add everything', 0]], 'You are the checker now. Bottoms name sizes.', 'finale'),
-      _vo('Teach it back', 'Teach it back: explain fractions to Pebble like a teacher.', 'Start with: a fraction is parts of…', 'finale')
-    ]}
+    { title: 'Start With YOUR Idea', artifact: { title: 'My project card', body: 'My project: {made}' }, steps: [
+      _demo('Demo', 'Two game pitches. One is the robot\u2019s. One is mine. Guess which one bores me.',
+        'Pebble pitches two game ideas.',
+        'Robot pitch: \u201CA game about a hero who saves a kingdom.\u201D Pebble pitch: \u201CA game where you run a pet-sitting business and the pets keep escaping.\u201D',
+        'The robot pitch could be any game ever. Yours has a job, a problem, and chaos.',
+        [['Your idea has the specific spark', 1], ['Generic is safer', 0]],
+        'Ideas are the crown jewels. Yours come first.', 'idea-first'),
+      _make('My project', 'Choose the real project your team ships in this course.',
+        [{ h: 'My project', mode: 'one', min: 1, picks: [
+          { t: 'A playable game other kids can play', good: 1, set: 'project' },
+          { t: 'A micro-business: lemonade, pet-sitting or flyers', good: 1, set: 'project' },
+          { t: 'Comic series, issue 1', good: 1, set: 'project' },
+          { t: 'A family trip day, planned for real', good: 1, set: 'project' }] }],
+        'Pick the one you would show off. That is the project.', 'idea-first'),
+      _judge('Judge', 'Score this project pitch from the robot.',
+        'A nice project about things. It will be good.',
+        [{ label: 'A real person could use it', pass: false }, { label: 'You could photograph the result', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 0, 'fixed'], ['Scrap it', 1, 'kept']],
+        'Nothing to use, nothing to photograph. Scrap it.', 'idea-first'),
+      _vo('Say it', 'Pitch your project out loud in one line: what it is, who it is for.',
+        'One line, real people. Director energy.', 'idea-first', 4)
+    ] },
+    { title: 'Break It Into Steps', artifact: { title: 'Project plan card', body: 'Plan for {project}: {made}' }, steps: [
+      _demo('Demo', 'I told the team \u201Cmake the whole project now.\u201D Watch the mush.',
+        'Pebble gives the team one giant order.',
+        'Team: do everything, all at once, go.',
+        'Output: a half-game, half-poster, with prices from the comic and rules from the trip.',
+        [['No steps, no order: mush', 1], ['Teams love chaos', 0]],
+        'Directors cut big jobs into steps, in order.', 'plan-steps'),
+      _ch('Order', 'First step for any project?',
+        [['Decide what done looks like', 1], ['Ask for everything at once', 0]],
+        'Done first. Then steps that reach it.', 'plan-steps'),
+      _ch('Order', 'The checker works\u2026',
+        [['After the writer, before shipping', 1], ['Never, trust the draft', 0]],
+        'Check sits between making and shipping. Always.', 'plan-steps'),
+      _make('Step plan', 'Build the step plan for your project.',
+        [{ h: 'My steps, in order', mode: 'many', min: 3, picks: [
+          { t: 'Decide what done looks like', good: 1 }, { t: 'Researcher finds true facts', good: 1 },
+          { t: 'Writer makes the draft', good: 1 }, { t: 'Checker tests it', good: 1 },
+          { t: 'I judge, then ship', good: 1 }] }],
+        'Five steps, one direction. That is a plan.', 'plan-steps'),
+      _vo('Say it', 'Say your steps out loud, in order, like a director.',
+        'If you can say the plan, you can run it.', 'plan-steps', 4)
+    ] },
+    { title: 'Direct Each Role', artifact: { title: 'Team orders card', body: 'Orders I wrote: {made}' }, steps: [
+      _demo('Demo', 'Meet the team: researcher, writer, checker. One robot doing all three skipped the checking.',
+        'Pebble watches an all-in-one robot ship a poster.',
+        'The poster: \u201CPet sitting: $100 an hour, we watch 40 dogs at once.\u201D',
+        'No researcher priced it. No checker counted it. It shipped anyway.',
+        [['Missing roles, missing checks', 1], ['One robot is always faster', 0]],
+        'Roles exist so nothing skips its check.', 'team-director'),
+      _make('Orders', 'Write the orders for each role on your project.',
+        [{ h: 'Researcher: find', mode: 'one', min: 1, picks: [
+          { t: 'Real prices and facts', good: 1 }, { t: 'Real places and times', good: 1 },
+          { t: 'What players or customers want', good: 1 }] },
+         { h: 'Writer: make', mode: 'one', min: 1, picks: [
+          { t: 'The first draft', good: 1 }, { t: 'The words people read', good: 1 },
+          { t: 'The rules, clearly', good: 1 }] },
+         { h: 'Checker: test', mode: 'one', min: 1, picks: [
+          { t: 'Every fact and price', good: 1 }, { t: 'Play it or read it cold', good: 1 },
+          { t: 'The spelling and names', good: 1 }] }],
+        'Find, make, test. Three roles, three orders.', 'team-director'),
+      _judge('Judge', 'Score this hand-off from the writer.',
+        'Trip plan visiting a museum on Monday. The museum is closed Mondays.',
+        [{ label: 'Facts checked', pass: false }, { label: 'Ready for the family', pass: false }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Closed on Mondays. The checker earns its keep.', 'team-director'),
+      _vo('Say it', 'Give three orders out loud: researcher, writer, checker.',
+        'Orders out loud sound like a studio. Because it is one.', 'team-director', 4)
+    ] },
+    { title: 'Judge the Hand-Offs', artifact: { title: 'Hand-off verdict card', body: 'Nothing ships unchecked. Verdict: {judged}' }, steps: [
+      _demo('Demo', 'The writer handed me the business flyer. Price line: \u201CLemonade $2 a cup. 10 cups = $25.\u201D',
+        'Pebble checks the flyer before it prints.',
+        'The checker flags it: 10 \u00D7 $2 is $20.',
+        'The flyer nearly shipped a lie to real customers.',
+        [['Hand-offs get judged before they ship', 1], ['Small maths errors are fine on paper', 0]],
+        'Every hand-off is a claim. Check it like one.', 'scorecard'),
+      _judge('Judge', 'Score this game rules draft.',
+        'Game rules draft: \u201CRoll a 7 to win. The dice has 6 sides.\u201D',
+        [{ label: 'The game can be won', pass: false }, { label: 'Rules are clear', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Clear words, impossible game. Fix the win rule.', 'scorecard'),
+      _judge('Judge', 'Score comic issue 1.',
+        'Comic issue 1: same character, same hat, every panel. Speech bubbles short and funny.',
+        [{ label: 'Characters stay consistent', pass: true }, { label: 'A reader gets it cold', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Consistent and readable cold. That ships.', 'comic'),
+      _vo('Say it', 'Say your hand-off rule: \u201CNothing ships unchecked.\u201D',
+        'That rule is the difference between a draft and a product.', 'scorecard', 4)
+    ] },
+    { title: 'Fix and Polish', artifact: { title: 'Final draft card', body: 'Fixes I directed: {made}' }, steps: [
+      _demo('Demo', 'First draft of the trip plan: great zoo, wrong day, no budget line.',
+        'Pebble sends the draft back with a fix list.',
+        'Fix list: swap the day, add prices, cut one stop.',
+        'Draft 2 arrives: right day, prices in, one stop cut. It fits the day now.',
+        [['Fixes are where the quality comes from', 1], ['First drafts are final', 0]],
+        'Keep plus change: the director\u2019s formula.', 'revise'),
+      _make('Fix list', 'Pick the fixes your project needs before it ships.',
+        [{ h: 'My fixes', mode: 'many', min: 3, picks: [
+          { t: 'Check every price', good: 1 }, { t: 'Cut the weakest part', good: 1 },
+          { t: 'One part made funnier', good: 1 }, { t: 'Names and spelling checked', good: 1 },
+          { t: 'Tested by someone cold', good: 1 }] }],
+        'Prices, cuts, one laugh, names, a cold test. Ship shape.', 'revise'),
+      _judge('Judge', 'Score this polish report.',
+        'Polish report: \u201CI changed nothing. The draft was already perfect.\u201D',
+        [{ label: 'Fixes were made', pass: false }, { label: 'Perfect is a claim to test', pass: true }],
+        [['Ship it', 0, 'kept'], ['Fix it', 1, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Perfect is a claim, and claims get tested. Fix it.', 'revise'),
+      _vo('Say it', 'Say one fix out loud: \u201CKeep\u2026 change\u2026\u201D',
+        'Keep plus change. Say it like a director.', 'revise', 4)
+    ] },
+    { title: 'Ship It', artifact: { title: 'SHIPPED: my project', body: 'Shipped: {project}. Card: {made}' }, steps: [
+      _demo('Demo', 'Ship day. The team waits for the director\u2019s call. That is you.',
+        'Pebble reads the final package one last time.',
+        'The final package: project finished, checked, fixed. One button left: ship.',
+        'Pebble reads the scorecard one last time before calling it.',
+        [['Ship when the checks pass, not before', 1], ['Ship whenever, hope is a plan', 0]],
+        'Directors ship on evidence.', 'ship-it'),
+      _make('Ship card', 'Assemble the shipping card for your project.',
+        [{ h: 'Shipping card', mode: 'many', min: 3, picks: [
+          { t: 'What it is, in one line', good: 1 }, { t: 'Who it is for', good: 1 },
+          { t: 'How it was checked', good: 1 }, { t: 'Made with AI, directed by me', good: 1 }] }],
+        'What, who, checked how, honest credit. A real shipping card.', 'own-it'),
+      _judge('Judge', 'Final package review.',
+        'Final package: steps done, facts checked, prices true, fixes in. Ready for real people.',
+        [{ label: 'Ready for real people', pass: true }, { label: 'Credit is honest', pass: true }],
+        [['Ship it', 1, 'shipped'], ['Fix it', 0, 'fixed'], ['Scrap it', 0, 'kept']],
+        'Checks pass, credit honest. Ship it.', 'ship-it'),
+      _vo('Say it', 'Announce it out loud like a director: \u201CWe shipped\u2026\u201D and name your project.',
+        'Shipped. You ran an AI team and it made real work.', 'ship-it', 4)
+    ] }
   ]
 }
 ];
@@ -1977,32 +2244,28 @@ function setCourseProg(id, patch) {
    (Neon scene prompts, DESIGN-v5 §3) — full-bleed painted scenes,
    Pebble in every cover as the same character. No code-drawn art. */
 const COVER_ART = {
-  independence: 'art/cover-independence.webp',
-  ask: 'art/cover-ask.webp',
-  robot: 'art/cover-robot.webp',
-  talk: 'art/cover-talk.webp',
+  meet: 'art/cover-meet.webp',
+  boss: 'art/cover-ask.webp',
+  brain: 'art/cover-brain.webp',
+  check: 'art/cover-robot.webp',
   real: 'art/cover-real.webp',
-  memory: 'art/cover-memory.webp',
-  thinks: 'art/cover-thinks.webp',
-  create: 'art/cover-create.webp',
-  fractions: 'art/cover-fractions.webp'
+  team: 'art/cover-team.webp'
 };
 function coverSVG(id) {
   return '<img class="cover-img" src="' + (COVER_ART[id] || '') + '" alt="" aria-hidden="true" draggable="false">';
 }
 function coverThumb(id) { return coverSVG(id); }
 function motifSVG(id, px) { return coverThumb(id); }
-const COURSE_DOT = { independence: '#2E5E4E', ask: '#B45309', talk: '#6231EC', robot: '#1B3A4B', real: '#C0267A', memory: '#7C3AED', thinks: '#3A218F', create: '#C04926', fractions: '#52366E' };
-const COURSE_EYEBROW = { Starter: 'Starter', AI: 'AI skills', Maths: 'Maths' };
-const AI_PATH = ['ask', 'talk', 'robot', 'real', 'memory', 'thinks', 'create'];
-const FREE_FIRST = ['ask', 'independence'];
-const courseTrack = c => AI_PATH.includes(c.id) ? 'ai' : 'school';
+const COURSE_DOT = { meet: '#4F46C8', boss: '#0F7A3E', brain: '#B85C00', check: '#C72A52', real: '#0E7C86', team: '#7A3FA0' };
+const COURSE_EYEBROW = { AI: 'AI skills' };
+const AI_PATH = ['meet', 'boss', 'brain', 'check', 'real', 'team'];
+const FREE_FIRST = ['meet'];
+const courseTrack = c => 'ai';
 const pathLevel = c => AI_PATH.indexOf(c.id) + 1;
 const aiCourses = () => AI_PATH.map(id => COURSES.find(c => c.id === id));
-const schoolCourses = () => COURSES.filter(c => courseTrack(c) === 'school');
-/* Market calibration (Dec 23): ages 7-9 = concepts + guided experience,
-   10-12 = first building. Age band is catalogue metadata. */
-const COURSE_AGE = { ask: '7+', talk: '7+', robot: '8+', real: '8+', memory: '9+', thinks: '9+', create: '10+', independence: '7+', fractions: '7+' };
+/* v8 age bands (DESIGN-v8 §C): doing starts at 7, memory/evals at 8,
+   directing a team at 10. Age band is catalogue metadata. */
+const COURSE_AGE = { meet: '7+', boss: '7+', brain: '8+', check: '8+', real: '8+', team: '10+' };
 function segBar(done, total, cls) {
   let s = '';
   for (let i = 0; i < total; i++) s += '<i class="' + (i < done ? (cls || 'on') : '') + '"></i>';
@@ -2030,7 +2293,7 @@ function courseCard(c, opts) {
     : p.done ? '<span class="state-pill active">Active</span>'
     : FREE_FIRST.includes(c.id) ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
   const cue = opts.parent && !done ? '' : done ? (opts.parent ? 'Report &#8250;' : 'Review &#8250;') : locked ? 'Preview &#8250;' : p.done ? 'Resume &#8250;' : 'Start &#8250;';
-  let meta = total + ' sessions \u00B7 Ages ' + (COURSE_AGE[c.id] || '7+');
+  let meta = total + ' missions \u00B7 Ages ' + (COURSE_AGE[c.id] || '7+');
   if (opts.parent) {
     const sc = courseSkillCounts(c);
     if (sc.mastered) meta += ' &middot; ' + sc.mastered + ' mastered';
@@ -2093,14 +2356,6 @@ function catalogueEl(opts) {
   cap.innerHTML = '<span class="lvl-med trophy-med">&#9733;</span><span class="cap-lab">Path finish</span>';
   spine.appendChild(cap);
   frag.appendChild(spine);
-  const shelf = document.createElement('div');
-  shelf.className = 'school-shelf';
-  shelf.innerHTML = '<div class="shelf-head"><span class="sticker sticker-school">School</span></div>';
-  const grid = document.createElement('div');
-  grid.className = 'shelf-grid';
-  for (const c of schoolCourses()) grid.appendChild(courseCard(c, { ...opts, noCue: true, compact: true, mini: true }));
-  shelf.appendChild(grid);
-  frag.appendChild(shelf);
   return frag;
 }
 function renderFirst() {
@@ -2126,7 +2381,7 @@ function sessionLocked(course, idx) {
 function startCourseSession(course, idx) {
   const doStart = () => {
     const cs = course.sessions[idx];
-    const steps = cs.steps.map((s, i) => ({ ...s, qIndex: i, pill: s.pill || ('Session ' + (idx + 1)) }));
+    const steps = cs.steps.map((s, i) => ({ ...s, qIndex: i, pill: s.pill || ('Mission ' + (idx + 1)) }));
     /* model-driven opener: a stuck skill in this session resurfaces first */
     const stuck = topStuckSkill();
     let openerSkill = null;
@@ -2138,8 +2393,8 @@ function startCourseSession(course, idx) {
       steps, qTotal: steps.length, qlabels: [],
       course: { id: course.id, idx, short: course.short, total: course.sessions.length }, openerSkill };
     run = { idx: 0, wrongs: 0, stucks: 0, start: Date.now(), perQ: {}, sprintScore: 0, sprintAtt: 0, done: false, caught: 0 };
-    show('v-session');
-    renderStep();
+    /* v8: the sprint runs first as the mission's warm-up lap */
+    startSprint(false, true);
   };
   if (sessionLocked(course, idx)) { pendingAction = doStart; show('v-paywall'); return; }
   doStart();
@@ -2169,7 +2424,7 @@ function renderChildHome() {
     $('nextup-count').textContent = p.done + '/' + nu.course.sessions.length;
     $('nextup-thumb').innerHTML = coverThumb(nu.course.id);
     $('nextup-course').textContent = nu.course.title;
-    $('nextup-title').innerHTML = 'Lesson ' + (nu.idx + 1) + ' &middot; ' + esc(nu.course.sessions[nu.idx].title);
+    $('nextup-title').innerHTML = 'Mission ' + (nu.idx + 1) + ' &middot; ' + esc(nu.course.sessions[nu.idx].title);
     $('nextup-segs').innerHTML = segBar(p.done, nu.course.sessions.length, p.done >= nu.course.sessions.length ? 'done' : 'on');
     $('nextup-cta').textContent = hasHistory ? 'Continue' : 'Start';
     $('nextup').onclick = () => openCourse(nu.course.id, nu.idx);
@@ -2179,6 +2434,25 @@ function renderChildHome() {
   wrap.innerHTML = '';
   wrap.appendChild(catalogueEl({}));
   renderFirst();
+  renderShowcase();
+}
+function renderShowcase() {
+  const zone = $('showcase-zone');
+  if (!zone) return;
+  const list = store.get('showcase', []);
+  zone.hidden = !list.length;
+  if (!list.length) return;
+  $('show-count').textContent = list.length + ' kept';
+  const rail = $('show-rail');
+  rail.innerHTML = '';
+  [...list].reverse().forEach(a => {
+    const card = document.createElement('div');
+    card.className = 'show-card';
+    card.innerHTML = '<div class="sc-cover">' + coverSVG(a.courseId) + '<span class="sc-num">' + (AI_PATH.includes(a.courseId) ? '0' + (AI_PATH.indexOf(a.courseId) + 1) : '') + '</span></div>' +
+      '<div class="sc-body"><span class="sc-title" data-user-content>' + esc(a.title) + '</span>' +
+      '<span class="sc-line" data-user-content>' + esc(a.body) + '</span></div>';
+    rail.appendChild(card);
+  });
 }
 /* ---- path view ---- */
 let pathCourse = null, pathSel = 0;
@@ -2196,15 +2470,13 @@ function openCourse(id, selIdx) {
 function renderPath() {
   const c = pathCourse, p = courseProg(c.id);
   $('course-cover').innerHTML = coverSVG(c.id);
-  $('course-eyebrow').textContent = courseTrack(c) === 'ai'
-    ? 'AI Path \u00B7 Level ' + pathLevel(c) + ' of ' + AI_PATH.length
-    : 'School \u00B7 ' + (COURSE_EYEBROW[c.tag] || c.tag);
+  $('course-eyebrow').textContent = 'AI Path \u00B7 Level ' + pathLevel(c) + ' of ' + AI_PATH.length;
   $('v-course').dataset.track = courseTrack(c);
   $('course-title').textContent = c.title;
   $('course-count').textContent = p.done + '/' + c.sessions.length + ' done';
   $('course-pbar').style.width = Math.round(100 * p.done / c.sessions.length) + '%';
   $('course-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill skillpill" data-user-content>' + esc(s) + '</span>').join('');
-  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : 'Session 1 free';
+  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : 'Mission 1 free';
   setPip($('pip-course'), 'idle', 28);
   const wrap = $('path-nodes');
   wrap.innerHTML = '';
@@ -2227,7 +2499,7 @@ function renderPath() {
     } else { cls = 'upcoming'; glyph = String(i + 1); }
     row.className = 'srow ' + cls + (i === pathSel ? ' sel' : '');
     row.dataset.i = i;
-    row.setAttribute('aria-label', 'Session ' + (i + 1));
+    row.setAttribute('aria-label', 'Mission ' + (i + 1));
     row.innerHTML = '<span class="snode">' + glyph + '</span><span class="stitle" data-user-content>' + esc(s.title) + '</span>' + badge;
     row.addEventListener('click', () => { pathSel = i; renderPath(); });
     wrap.appendChild(row);
@@ -2248,7 +2520,7 @@ function renderPath() {
 function renderLaunch() {
   const c = pathCourse, p = courseProg(c.id);
   const i = pathSel, s = c.sessions[i];
-  $('launch-meta').textContent = 'Session ' + (i + 1) + ' · 10 min';
+  $('launch-meta').textContent = 'Mission ' + (i + 1) + ' · 10 min';
   $('launch-title').textContent = s.title;
   const btn = $('btn-launch');
   btn.disabled = false;
@@ -2296,7 +2568,7 @@ function renderReport(rep) {
   const c = COURSES.find(x => x.id === rep.courseId);
   $('rep-motif').innerHTML = c ? motifSVG(c.id, 42) : '';
   $('rep-title').textContent = rep.title;
-  $('rep-sub').textContent = rep.sessions + ' sessions · Course report';
+  $('rep-sub').textContent = rep.sessions + ' missions · Course report';
   $('rep-sessions').textContent = rep.sessions + '/' + rep.sessions;
   $('rep-stat').textContent = rep.stat;
   $('rep-stat-label').textContent = rep.statLabel;
@@ -2314,10 +2586,27 @@ function renderReport(rep) {
   if (scEl && c) {
     const aiList = aiCourses();
     const pathDone = aiList.every(x => courseProg(x.id).done >= x.sessions.length);
-    scEl.hidden = !(pathDone && courseTrack(c) === 'ai');
-    if (!scEl.hidden) {
-      $('show-covers').innerHTML = aiList.map(x => '<span class="show-cover">' + coverThumb(x.id) + '</span>').join('');
-      $('show-line').textContent = 'All ' + aiList.length + ' AI levels finished \u2014 including a directed story, a three-panel comic, a checked quiz and an AI team project.';
+    const all = store.get('showcase', []);
+    const mine = all.filter(a => a.courseId === c.id);
+    $('show-covers').hidden = !pathDone;
+    if (pathDone) $('show-covers').innerHTML = aiList.map(x => '<span class="show-cover">' + coverThumb(x.id) + '</span>').join('');
+    const rows = $('show-rows');
+    rows.innerHTML = '';
+    if (mine.length) {
+      for (const a of mine) {
+        const d = document.createElement('div');
+        d.className = 'show-row';
+        d.innerHTML = '<span class="sr-cover">' + coverSVG(a.courseId) + '</span>' +
+          '<span class="sr-mid"><span class="sr-title" data-user-content>' + esc(a.title) + '</span>' +
+          '<span class="sr-line" data-user-content>' + esc(a.body) + '</span></span>' +
+          '<span class="stamp ' + a.stamp + '">' + (a.stamp === 'shipped' ? 'Shipped' : a.stamp === 'fixed' ? 'Fixed' : 'Kept') + '</span>' +
+          '<span class="sr-date">' + new Date(a.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '</span>';
+        rows.appendChild(d);
+      }
+      $('show-line').textContent = pathDone ? 'All ' + aiList.length + ' AI levels finished. Every mission left something here.' : '';
+    } else {
+      rows.innerHTML = '<div class="show-empty">First artifact after Mission 01</div>';
+      $('show-line').textContent = all.length ? all.length + ' kept in other courses.' : '';
     }
   }
   $('rep-praise').textContent = '\u201C' + rep.praise + '\u201D';
@@ -2332,7 +2621,7 @@ function renderPCourses() {
   const total = COURSES.reduce((a, c) => a + c.sessions.length, 0);
   const doneTotal = COURSES.reduce((a, c) => a + courseProg(c.id).done, 0);
   const masteredTotal = Object.keys(getModel().skills).filter(id => skillStatus(id) === 'mastered').length;
-  $('pcourses-total').textContent = doneTotal + '/' + total + ' sessions' + (masteredTotal ? ' \u00B7 ' + masteredTotal + ' mastered' : '');
+  $('pcourses-total').textContent = doneTotal + '/' + total + ' missions' + (masteredTotal ? ' \u00B7 ' + masteredTotal + ' mastered' : '');
   const pro = !!store.get('pro', '');
   const ub = $('btn-unlock-all');
   ub.textContent = pro ? 'Latest report' : 'Unlock all';
@@ -2354,7 +2643,6 @@ function renderPCourses() {
     return g;
   };
   list.appendChild(mkGroup('AI Path', 'ai', aiCourses()));
-  list.appendChild(mkGroup('School', 'school', schoolCourses()));
 }
 function renderPaywallGrid() {
   $('pw-grid').innerHTML = COURSES.map(c =>
@@ -2397,10 +2685,16 @@ for (const b of document.querySelectorAll('.subnav button')) {
 /* child starts */
 $('btn-photo').addEventListener('click', () => { photoTarget = 'child'; $('file-cam').click(); });
 $('btn-pick').addEventListener('click', () => { photoTarget = 'child'; $('file-pick').click(); });
-$('tile-fractions').addEventListener('click', () => startSession(SAMPLES.practice, 'Practice'));
-$('tile-words').addEventListener('click', () => startSession(SAMPLES.words, 'Practice'));
 $('tile-sample').addEventListener('click', () => startSession(SAMPLES.fractions, 'Sample'));
-$('tile-sprint').addEventListener('click', () => gateSession(() => startSprint(true)));
+/* v8: the make step's Keep button lives outside the step renderers */
+$('btn-made').addEventListener('click', () => {
+  const step = S && S.steps[run.idx];
+  if (!step || step.type !== 'make') return;
+  run.made = step._parts || [];
+  markQ(stepQ(step), run.wrongs > 0);
+  skillRec(step.skill, run.wrongs > 0 ? 'ok' : 'right');
+  celebrateThen(advance);
+});
 /* parent starts */
 $('btn-p-photo').addEventListener('click', () => { photoTarget = 'parent'; $('file-cam').click(); });
 $('btn-p-pick').addEventListener('click', () => { photoTarget = 'parent'; $('file-pick').click(); });

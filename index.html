@@ -59,13 +59,17 @@
     <span class="cont-foot"><span class="segbar" id="nextup-segs"></span><span class="cont-cta" id="nextup-cta">Start</span></span>
   </button>
   <p class="sect">Tonight</p>
-  <div class="tonight-grid">
-    <button class="tcell" id="btn-photo"><span class="tic tic-cam"></span>Snap page</button>
+  <div class="tonight-grid bento">
+    <button class="tcell hero" id="btn-photo"><span class="tic tic-cam"></span><span class="hero-tx">Snap page<span class="hero-sub">Scan a page</span></span><span class="hero-pip" id="pip-snap"></span></button>
     <button class="tcell" id="btn-pick"><span class="tic tic-pic"></span>Photos</button>
-    <button class="tcell" id="tile-sprint"><span class="tic tic-timer"></span>60s Sprint</button>
-    <button class="tcell" id="tile-fractions"><span class="tic tic-bars"></span>Fractions</button>
-    <button class="tcell" id="tile-words"><span class="tic tic-lines"></span>Word problems</button>
-    <button class="tcell" id="tile-sample"><span class="tic tic-sheet"></span>Sample</button>
+    <button class="tcell lilac" id="tile-sample"><span class="tic tic-sheet"></span>Sample</button>
+  </div>
+  <div id="showcase-zone" hidden>
+    <div class="section-head">
+      <p class="sect dark">Showcase</p>
+      <span class="show-count" id="show-count"></span>
+    </div>
+    <div class="show-rail" id="show-rail"></div>
   </div>
   <div class="section-head" id="courses">
     <p class="sect dark">Courses</p>
@@ -117,7 +121,7 @@
   <h1 class="title26 center">Course complete!</h1>
   <p class="comp-course" id="comp-course" data-user-content></p>
   <div class="bento">
-    <div class="btile"><p class="bnum blue" id="comp-sessions">0</p><p class="blab">Sessions</p></div>
+    <div class="btile"><p class="bnum blue" id="comp-sessions">0</p><p class="blab">Missions</p></div>
     <div class="btile"><p class="bnum green" id="comp-stat">0</p><p class="blab" id="comp-stat-label">Done</p></div>
     <div class="btile"><p class="bnum coral">100%</p><p class="blab">Path done</p></div>
   </div>
@@ -137,6 +141,7 @@
     <button class="endbtn" id="btn-end">End</button>
   </div>
   <div class="beatbar" id="beatbar" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="beatlabels" id="beatlabels" hidden><span>Warm-up</span><span>Demo</span><span>Make</span><span>Judge</span><span>Keep</span></div>
   <div class="qcard">
     <div class="qmeta"><span class="qpill" id="q-pill">Warm-up</span><span class="qcount" id="q-count"></span></div>
     <p class="qtext" id="q-text" data-user-content></p>
@@ -153,6 +158,34 @@
       <p class="bar-cap" id="bar-cap">Tap tiles to shade</p>
       <div class="fracbar" id="fracbar"></div>
       <button class="cta small" id="btn-shaded">That&rsquo;s my shading</button>
+    </div>
+    <div class="demo-card" id="demo-card" hidden>
+      <p class="demo-scene" id="demo-scene" data-user-content></p>
+      <p class="demo-ask" id="demo-ask" data-user-content></p>
+      <div class="ai-out">
+        <div class="ai-out-head"><span class="robot-ic light"></span><span>AI output</span><span class="ai-draft">Draft</span></div>
+        <p class="ai-out-body" id="demo-ai" data-user-content></p>
+      </div>
+    </div>
+    <div class="make-wrap" id="make-wrap" hidden>
+      <div class="build-tray">
+        <div class="build-top"><span>Your build</span><span class="build-count" id="build-count">0/3</span></div>
+        <p class="build-line" id="build-line" data-user-content>Tap parts to build it.</p>
+      </div>
+      <div class="make-groups" id="make-groups"></div>
+      <button class="cta volt" id="btn-made" disabled>Keep it</button>
+    </div>
+    <div class="judge-wrap" id="judge-wrap" hidden>
+      <div class="ai-out compact">
+        <div class="ai-out-head"><span class="robot-ic light"></span><span>AI output</span></div>
+        <p class="ai-out-body" id="judge-ai" data-user-content></p>
+      </div>
+      <div class="score-card">
+        <div class="score-head"><span>Judge check</span><span class="build-count" id="judge-count">0/2</span></div>
+        <div id="judge-rows"></div>
+      </div>
+      <p class="verdict-lab">Your verdict</p>
+      <div class="verdict-row" id="verdict-row"></div>
     </div>
   </div>
   <div class="pip-row tight">
@@ -174,7 +207,7 @@
 <!-- Sprint -->
 <section class="view child" id="v-sprint" hidden>
   <div class="rail-row">
-    <span class="qpill">60s Sprint</span>
+    <span class="qpill" id="sprint-pill">60s Sprint</span>
     <span class="streak" id="sprint-streak" hidden></span>
     <button class="endbtn" id="btn-sprint-end">End</button>
   </div>
@@ -203,6 +236,14 @@
   <div class="pip-hero" id="pip-wrap"></div>
   <h1 class="title26 center">Homework done!</h1>
   <div class="bubble center" id="wrap-bubble" data-user-content></div>
+  <div class="artifact-card hero" id="wrap-artifact" hidden>
+    <div class="art-cover" id="wrap-art-cover"></div>
+    <div class="art-body">
+      <p class="art-kicker"><span id="wrap-art-course"></span><span class="stamp kept" id="wrap-art-stamp">Kept</span></p>
+      <p class="art-title" id="wrap-art-title" data-user-content></p>
+      <p class="art-line" id="wrap-art-line" data-user-content></p>
+    </div>
+  </div>
   <div class="bento">
     <div class="btile"><p class="bnum blue" id="wrap-q">0 / 0</p><p class="blab">Questions</p></div>
     <div class="btile"><p class="bnum green" id="wrap-s">0</p><p class="blab">Sprint facts</p></div>
@@ -225,11 +266,11 @@
   </header>
   <nav class="subnav"><button class="on" data-nav="brief">Brief</button><button data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
   <div class="card dash path-hero" id="dash-path">
-    <div class="dash-head"><span class="sticker sticker-volt">AI Path</span><span class="path-count" id="dash-path-count">0/7</span></div>
+    <div class="dash-head"><span class="sticker sticker-volt">AI Path</span><span class="path-count" id="dash-path-count">0/6</span></div>
     <div class="path-nodes big" id="dash-path-nodes"></div>
   </div>
   <div class="card dash" id="dash-courses">
-    <div class="dash-head"><p class="eyebrow muted">Courses</p><button class="linklike" id="dash-courses-all">All 8 &#8250;</button></div>
+    <div class="dash-head"><p class="eyebrow muted">Courses</p><button class="linklike" id="dash-courses-all">All 6 &#8250;</button></div>
     <div id="dash-course-rows"></div>
   </div>
   <div class="card dash" id="dash-learner">
@@ -356,13 +397,14 @@
     <span class="done-pill">Done</span>
   </div>
   <div class="kpis">
-    <div class="kpi"><p class="bnum" id="rep-sessions">0</p><p class="blab">Sessions</p></div>
+    <div class="kpi"><p class="bnum" id="rep-sessions">0</p><p class="blab">Missions</p></div>
     <div class="kpi"><p class="bnum green" id="rep-stat">0</p><p class="blab" id="rep-stat-label">Done</p></div>
     <div class="kpi"><p class="bnum blue" id="rep-sprint">0</p><p class="blab">Best sprint</p></div>
   </div>
-  <div class="sumcard showcase" id="rep-showcase" hidden>
-    <p class="sumk">Path showcase</p>
-    <div class="show-covers" id="show-covers"></div>
+  <div class="sumcard showcase" id="rep-showcase">
+    <p class="sumk">Showcase</p>
+    <div class="show-covers" id="show-covers" hidden></div>
+    <div id="show-rows"></div>
     <p class="sumv" id="show-line" data-user-content></p>
   </div>
   <div class="sumcard green-bar"><p class="sumk green">Mastered</p><div class="pill-row" id="rep-mastered"></div></div>
@@ -375,19 +417,18 @@
 <!-- Paywall (DESIGN-v4 §7.8) -->
 <section class="view parent" id="v-paywall" hidden>
   <div class="pw-hero">
-    <div class="pw-top"><span class="lib-pill">All-access library</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
+    <div class="pw-top"><span class="lib-pill">All-access</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
     <div class="pw-mosaic" id="pw-grid"></div>
-    <p class="pw-sticker-row"><span class="sticker sticker-volt">AI-Native Path</span></p>
-    <h1 class="title26 pw-head">AI-native in 7 levels.</h1>
+    <h1 class="title26 pw-head">Real AI School for Kids</h1>
   </div>
   <div class="pw-pathcard">
     <div class="path-nodes" id="pw-path-nodes"></div>
-    <p class="pw-schoolpill">+ 2 School courses</p>
   </div>
   <ul class="pw-checks">
-    <li>All 9 courses</li>
+    <li>6 hands-on AI courses</li>
+    <li>Real missions with Pebble</li>
+    <li>Saved artifacts in Showcase</li>
     <li>Hints only, never answers</li>
-    <li>Nightly parent reports</li>
   </ul>
   <div class="timeline">
     <p class="eyebrow accent">7-day free trial</p>
