@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Homework</title>
 <link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -25,9 +28,6 @@
         </div>
       </div>
       <button class="cta" id="btn-sit">Sit with me</button>
-    </div>
-    <div class="section-head">
-      <p class="sect dark">Courses</p>
     </div>
     <div id="first-courses"></div>
     <div class="card parent-strip">
@@ -180,8 +180,8 @@
   </div>
   <div class="ring-stage">
     <svg class="ring" viewBox="0 0 216 216" aria-hidden="true">
-      <circle cx="108" cy="108" r="96" fill="none" stroke="#E5E0D6" stroke-width="14"/>
-      <circle id="ring-sweep" cx="108" cy="108" r="96" fill="none" stroke="#254EDB" stroke-width="14" stroke-linecap="round" transform="rotate(-90 108 108)"/>
+      <circle cx="108" cy="108" r="96" fill="none" stroke="#C7B4FF" stroke-width="14"/>
+      <circle id="ring-sweep" cx="108" cy="108" r="96" fill="none" stroke="#C6F932" stroke-width="14" stroke-linecap="round" transform="rotate(-90 108 108)"/>
     </svg>
     <div class="medallion">
       <p class="mtime" id="sprint-time">1:00</p>
@@ -224,8 +224,12 @@
     <div class="role-switch"><button id="btn-to-child">Child</button><span class="on">Parent</span></div>
   </header>
   <nav class="subnav"><button class="on" data-nav="brief">Brief</button><button data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
+  <div class="card dash path-hero" id="dash-path">
+    <div class="dash-head"><span class="sticker sticker-volt">AI Path</span><span class="path-count" id="dash-path-count">0/7</span></div>
+    <div class="path-nodes big" id="dash-path-nodes"></div>
+  </div>
   <div class="card dash" id="dash-courses">
-    <div class="dash-head"><p class="eyebrow muted">Courses</p><button class="linklike" id="dash-courses-all">All 4 &#8250;</button></div>
+    <div class="dash-head"><p class="eyebrow muted">Courses</p><button class="linklike" id="dash-courses-all">All 8 &#8250;</button></div>
     <div id="dash-course-rows"></div>
   </div>
   <div class="card dash" id="dash-learner">
@@ -247,7 +251,7 @@
     </div>
   </div>
   <div class="card dash intake">
-    <div class="dash-head"><p class="eyebrow accent">Method brief</p><span class="dash-note">60s guide</span></div>
+    <div class="dash-head"><p class="eyebrow accent">Method brief</p></div>
     <p class="intake-title">Snap tonight&rsquo;s page</p>
     <button class="cta" id="btn-p-photo">Photograph homework</button>
     <div class="row2">
@@ -333,7 +337,7 @@
   </div>
   <nav class="subnav"><button data-nav="brief">Brief</button><button class="on" data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
   <div class="card pcourses-bar">
-    <p class="pcourses-total" id="pcourses-total">0/30 sessions</p>
+    <p class="pcourses-total" id="pcourses-total">0/60 sessions</p>
     <button class="cta compact" id="btn-unlock-all">Unlock all</button>
   </div>
   <div id="pcourse-list"></div>
@@ -356,6 +360,11 @@
     <div class="kpi"><p class="bnum green" id="rep-stat">0</p><p class="blab" id="rep-stat-label">Done</p></div>
     <div class="kpi"><p class="bnum blue" id="rep-sprint">0</p><p class="blab">Best sprint</p></div>
   </div>
+  <div class="sumcard showcase" id="rep-showcase" hidden>
+    <p class="sumk">Path showcase</p>
+    <div class="show-covers" id="show-covers"></div>
+    <p class="sumv" id="show-line" data-user-content></p>
+  </div>
   <div class="sumcard green-bar"><p class="sumk green">Mastered</p><div class="pill-row" id="rep-mastered"></div></div>
   <div class="sumcard coral-bar"><p class="sumk coral">Stuck spots</p><div class="pill-row" id="rep-stuck"></div></div>
   <div class="sumcard blue-bar"><p class="sumk">Next up</p><p class="sumv" id="rep-next"></p></div>
@@ -365,24 +374,31 @@
 
 <!-- Paywall (DESIGN-v4 §7.8) -->
 <section class="view parent" id="v-paywall" hidden>
-  <div class="pw-top"><span class="lib-pill">All-access library</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
-  <div class="pw-mosaic" id="pw-grid"></div>
-  <h1 class="title26 pw-head">Every course. Calm homework.</h1>
+  <div class="pw-hero">
+    <div class="pw-top"><span class="lib-pill">All-access library</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
+    <div class="pw-mosaic" id="pw-grid"></div>
+    <p class="pw-sticker-row"><span class="sticker sticker-volt">AI-Native Path</span></p>
+    <h1 class="title26 pw-head">AI-native in 7 levels.</h1>
+  </div>
+  <div class="pw-pathcard">
+    <div class="path-nodes" id="pw-path-nodes"></div>
+    <p class="pw-schoolpill">+ 2 School courses</p>
+  </div>
   <ul class="pw-checks">
-    <li>All 4 Pebble courses</li>
+    <li>All 9 courses</li>
     <li>Hints only, never answers</li>
     <li>Nightly parent reports</li>
   </ul>
   <div class="timeline">
     <p class="eyebrow accent">7-day free trial</p>
-    <p><span>Today</span><span class="tl-val">Unlock all &middot; $0</span></p>
+    <p><span>Today</span><span class="tl-val">Unlock all</span></p>
     <p><span>Day 5</span><span class="tl-val">Reminder</span></p>
     <p><span>Day 7</span><span class="tl-val">$24.99/mo</span></p>
   </div>
-  <p class="pw-price">$24.99/mo after trial &middot; Cancel anytime</p>
+  <p class="pw-price">$24.99/mo &middot; Cancel anytime</p>
   <button class="cta" id="btn-trial">Start 7-day free trial</button>
   <button class="pbtn flat wide" id="btn-notnow">Not now</button>
-  <p class="cancel-line">Restore &middot; Terms &middot; Privacy</p>
+  <p class="cancel-line">Restore &middot; Terms</p>
 </section>
 
 <div id="status" role="status" aria-live="polite"></div>

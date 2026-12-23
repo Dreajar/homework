@@ -379,14 +379,28 @@ const SKILL_NAMES = {
   'say-tried': 'Saying what you tried', 'copy-trap': 'Spotting copy traps', 'ask-pro': 'Asking like a pro',
   'check-claims': 'Checking claims', 'check-bars': 'Checking with bars', 'check-facts': 'Checking facts',
   'check-rules': 'Testing rules', 'times-groups': 'Groups of equal size', 'sharing': 'Sharing equally',
-  'warm-up': 'Warm-up'
+  'warm-up': 'Warm-up',
+  'ctx-need': 'Saying what you need', 'ctx-details': 'Adding details', 'ex-show': 'Showing examples',
+  'simpler': 'Asking it simpler', 'iterate': 'Changing the answer', 'followup': 'Following up',
+  'spot-pic': 'Spotting AI pictures', 'spot-text': 'Spotting AI words', 'spot-voice': 'Voice tricks',
+  'doubt': 'Doubting sure robots', 'second-source': 'Checking another source', 'detective': 'AI detective',
+  'learned': 'Learning from examples', 'predicts': 'Next-word guessing', 'guess-wrong': 'Guesses gone wrong',
+  'no-feelings': 'No feelings, no body', 'trained-on': 'Made from books', 'trust-human': 'Trusting humans',
+  'idea-first': 'Ideas first', 'direct': 'Directing the robot', 'revise': 'Fixing the draft',
+  'comic': 'Making comics', 'quiz': 'Making quizzes', 'own-it': 'Owning your work',
+  'page-memory': 'The page in its head', 'page-full': 'When the page fills', 'copy-pattern': 'Teaching by showing',
+  'notebook': 'Giving a notebook', 'pebble-notebook': "Pebble's notebook", 'memory-rule': 'The memory rule',
+  'test-three': 'Testing three ways', 'scorecard': 'Keeping a scorecard', 'trust-test': 'The trust test',
+  'team-director': 'Directing an AI team'
 };
 const SKILL_SHORT = {
   'matching-sizes': 'matching piece sizes', 'add-unlike': 'adding different pieces', 'add-like': 'adding matching pieces',
   'comparing': 'comparing fractions', 'shading': 'shading fractions', 'same-size': 'same-size pieces',
   'subtract': 'taking away pieces', 'parts-whole': 'parts of a whole', 'top-bottom': 'top and bottom numbers',
   'check-bars': 'checking with bars', 'check-claims': 'checking claims', 'copy-trap': 'copy traps',
-  'stuck-plan': 'getting unstuck', 'self-check': 'checking your work', 'teach-back': 'teaching it back'
+  'stuck-plan': 'getting unstuck', 'self-check': 'checking your work', 'teach-back': 'teaching it back',
+  'ctx-details': 'adding details', 'spot-pic': 'spotting AI pictures', 'doubt': 'doubting sure robots',
+  'predicts': 'next-word guessing', 'revise': 'fixing drafts'
 };
 function getModel() { return store.get('model', { skills: {}, sprintBest: 0, sessions: 0 }); }
 function skillRec(id, kind) {
@@ -1050,20 +1064,16 @@ function renderSampleSummary() {
    the fresh state too. */
 function renderParentDash() {
   if (!$('dash-course-rows') || typeof COURSES === 'undefined') return;
-  const started = COURSES.filter(c => courseProg(c.id).done > 0).slice(0, 2);
-  const rows = [];
-  if (started.length) {
-    for (const c of started) rows.push(dashRow(c.title, courseProg(c.id).done, c.sessions.length));
-    if (started.length === 1) {
-      const rest = COURSES.filter(c => c !== started[0]);
-      rows.push(dashRow(rest.length + ' more courses', rest.reduce((a, c) => a + courseProg(c.id).done, 0), rest.reduce((a, c) => a + c.sessions.length, 0)));
-    }
-  } else {
-    rows.push(dashRow(COURSES[0].title, 0, COURSES[0].sessions.length));
-    const rest = COURSES.slice(1);
-    rows.push(dashRow(rest.length + ' more courses', 0, rest.reduce((a, c) => a + c.sessions.length, 0)));
+  const grp = list => list.reduce((a, c) => [a[0] + courseProg(c.id).done, a[1] + c.sessions.length], [0, 0]);
+  const [ad, at] = grp(aiCourses());
+  const [sd, st] = grp(schoolCourses());
+  $('dash-course-rows').innerHTML = [dashRow('AI Path', ad, at), dashRow('School', sd, st)].join('');
+  const aiDoneCourses = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  if ($('dash-path-count')) {
+    $('dash-path').classList.toggle('done', aiDoneCourses === aiCourses().length);
+    $('dash-path-count').textContent = aiDoneCourses + '/' + aiCourses().length;
+    $('dash-path-nodes').innerHTML = pathNodesHTML();
   }
-  $('dash-course-rows').innerHTML = rows.join('');
   const m = getModel();
   const statuses = Object.keys(m.skills).map(skillStatus);
   $('dash-mastered').textContent = statuses.filter(s => s === 'mastered').length;
@@ -1144,7 +1154,667 @@ const _teach = (pill, bubble, demo, pairs, nudge, skill) => ({ type: 'teach', pi
 const _claim = (pill, claim, truth, bars, reveal, hint, skill) => ({ type: 'claim', pill, bubble: 'Does this robot have it right?', claim, truth, bars, reveal, hint, skill, beat: 2 });
 
 const COURSES = [
-{
+  {
+  id: 'ask', title: "Ask, Don't Copy", short: 'Ask Don\u2019t Copy', tag: 'AI',
+  statLabel: 'Smart asks', bubbleDone: 'You asked for hints, not answers!',
+  skillsBuilt: ['Asking questions', 'First-step questions', 'Spotting copy traps'],
+  praise: 'You asked AI for hints and thinking help — never for answers to copy.',
+  sessions: [
+    { title: 'Questions, not answers', steps: [
+      _ch('Warm-up', 'An AI can hand you answers. What should you ask for instead?', [['Questions that help me think', 1], ['The finished answer', 0], ['Nothing, ever', 0]], 'Thinking help makes you stronger. Answers just make the page full.', 'ask-question', 0),
+      _teach('New idea', 'Answers wash off. Questions build the muscle.', { segs: 4, shaded: 1, label: 'Muscle, not ink' }, [['Ask for thinking help', 1], ['Ask for the answer', 0]], 'Homework is training, not a race to fill boxes.', 'ask-question'),
+      _ch('Practice', 'Stuck on a fraction page. Best ask?', [['\u201CWhat is my first step?\u201D', 1], ['\u201CDo question 4 for me\u201D', 0], ['\u201CJust the answers, quick\u201D', 0]], 'First-step asks keep the work yours.', 'ask-first-step'),
+      _ch('Practice', 'The AI offers the full answer. You say…', [['\u201CHints only, please\u201D', 1], ['\u201CThanks, copying now\u201D', 0]], 'Hints only is a power move, not a weakness.', 'ask-question'),
+      _vo('Your turn', 'Say it out loud: what will you ask an AI for, and what will you never ask for?', 'Start with: I ask for hints, never…', 'ask-question')
+    ]},
+    { title: 'Ask for the first step', steps: [
+      _ch('Warm-up', 'The best first ask when a question looks huge?', [['\u201CWhat is the very first step?\u201D', 1], ['\u201CExplain everything at once\u201D', 0]], 'First steps unlock everything after them.', 'ask-first-step', 0),
+      _teach('New idea', 'One good first-step answer is worth ten full solutions.', { segs: 5, shaded: 1, label: 'Step one only' }, [['Ask for step one only', 1], ['Ask for all steps', 0]], 'After step one, the question is smaller.', 'ask-first-step'),
+      _ch('Practice', 'A word problem has five numbers. Your ask?', [['\u201CWhat should I look for first?\u201D', 1], ['\u201CWhich numbers do I add?\u201D', 0]], 'Look-for asks beat do-it-for-me asks.', 'ask-first-step'),
+      _ch('Practice', 'You got step one and finished alone. That ask was…', [['Perfect size', 1], ['Too small to matter', 0]], 'Small asks, big finishes.', 'ask-first-step'),
+      _vo('Your turn', 'Say a first-step question you could ask tonight, out loud.', 'Try: what is the very first step here?', 'ask-first-step')
+    ]},
+    { title: 'Ask for an example', steps: [
+      _ch('Warm-up', 'Your question is type X. A smart ask is…', [['\u201CShow an example like it\u201D', 1], ['\u201CDo mine, it is faster\u201D', 0]], 'Examples teach. Copies cheat.', 'ask-example', 0),
+      _teach('New idea', 'An example with different numbers shows the moves, not your answer.', { segs: 3, shaded: 2, label: 'Different numbers' }, [['Different numbers, same moves', 1], ['My numbers, done for me', 0]], 'Same moves, different numbers — that is the sweet spot.', 'ask-example'),
+      _ch('Practice', 'Example finished. Your move?', [['Do mine the same way', 1], ['Copy the example numbers', 0]], 'Watch the moves, then make them yours.', 'ask-example'),
+      _ch('Practice', 'The example uses huge numbers and confuses you. Ask…', [['\u201CA smaller example, please\u201D', 1], ['\u201CJust do my homework\u201D', 0]], 'Smaller examples are a legal power-up.', 'ask-example'),
+      _vo('Your turn', 'Say it out loud: how do you ask for an example without cheating?', 'Start with: show me one like it, with…', 'ask-example')
+    ]},
+    { title: 'Say what you tried', steps: [
+      _ch('Warm-up', 'AI helps best when you tell it…', [['What you already tried', 1], ['Nothing, just the question', 0]], '\u201CI tried\u201D turns a lecture into a laser.', 'say-tried', 0),
+      _teach('New idea', '\u201CI tried X and got stuck at Y\u201D is the strongest ask shape there is.', { segs: 4, shaded: 3, label: 'Tried + stuck spot' }, [['Say tried, name stuck spot', 1], ['Say nothing, get lecture', 0]], 'Stuck spots are GPS coordinates for help.', 'say-tried'),
+      _ch('Practice', 'Pick the strongest ask:', [['\u201CI shaded half. What next?\u201D', 1], ['\u201CHelp, I am stuck\u201D', 0], ['\u201CDo it for me\u201D', 0]], 'Specific stuck beats general stuck, every time.', 'say-tried'),
+      _ch('Practice', 'You tried nothing yet. Honest ask?', [['\u201CWhere do I even start?\u201D', 1], ['\u201CI tried everything\u201D', 0]], 'Honest starts get honest help.', 'say-tried'),
+      _vo('Your turn', 'Say a tried-and-stuck ask out loud, like you mean it.', 'Start with: I tried… and I got stuck when…', 'say-tried')
+    ]},
+    { title: 'Spot the copy trap', steps: [
+      _ch('Warm-up', 'The copy trap feels…', [['Fast and easy', 1], ['Slow and hard', 0]], 'Traps always feel easy. That is the bait.', 'copy-trap', 0),
+      _teach('New idea', 'Copied answers pass tonight and fail the test.', { segs: 2, shaded: 1, label: 'Tonight vs the test' }, [['Tests expose copying', 1], ['Tests never notice', 0]], 'The test has no AI next to you. Train the brain that shows up.', 'copy-trap'),
+      _ch('Practice', 'A friend says: \u201CThe AI did mine in seconds.\u201D You think…', [['Seconds now, stuck later', 1], ['Smartest kid in class', 0]], 'Fast homework, slow brain. Bad trade.', 'copy-trap'),
+      _ch('Practice', 'The AI accidentally shows a full answer. You…', [['Cover it, try first, then peek to check', 1], ['Copy it before it vanishes', 0]], 'Try first, peek to check — in that order, it is a check, not a copy.', 'copy-trap'),
+      _vo('Your turn', 'Say it out loud: why is copying a trap, in your own words?', 'Start with: copying feels fast, but…', 'copy-trap')
+    ]},
+    { title: 'Ask like a pro', steps: [
+      _ch('Warm-up', 'Pro ask recipe: tried + stuck spot + …?', [['One small request', 1], ['Please do everything', 0]], 'Tried, stuck, small ask. The pro recipe.', 'ask-pro', 0),
+      _teach('New idea', 'Pros end asks with a limit: \u201Chint only\u201D or \u201Cexample only.\u201D', { segs: 4, shaded: 4, label: 'Set the limit' }, [['Limits keep work mine', 1], ['Limits slow me down', 0]], 'You are the boss of the AI, not the other way round.', 'ask-pro'),
+      _ch('Practice', 'Build the pro ask:', [['\u201CI matched the pieces. Hint for the next step?\u201D', 1], ['\u201CDo the page. All of it.\u201D', 0]], 'That first ask could teach a masterclass.', 'ask-pro'),
+      _ch('Practice', 'The AI ignores your limit and answers fully. You…', [['Remind it: hints only', 1], ['Shrug and copy', 0]], 'Bosses repeat the rules. Nicely, but firmly.', 'ask-pro'),
+      _vo('Your turn', 'Say your pro ask out loud: tried, stuck spot, small request, limit.', 'Four parts. You have got this.', 'ask-pro')
+    ]}
+  ]
+},
+  { id: 'talk', title: 'Talk So AI Gets It', short: 'Say it so AI understands',
+    tag: 'AI', statLabel: 'Clear asking', bubbleDone: 'You talk to robots like a boss now.',
+    skillsBuilt: ['Giving context', 'Giving examples', 'Asking it simpler', 'Changing the answer', 'Following up'],
+    praise: 'They can talk to any AI and get answers that actually fit.',
+    sessions: [
+      { title: 'Tell it what you need', steps: [
+        _teach('First', 'A robot only knows what you tell it. Watch two asks.',
+          { text: 'Tell me about dogs.', sub: 'Or: Tell me about dogs for a poster for 7-year-olds.' },
+          [['The second ask', true], ['The first ask', false], ['Both the same', false]],
+          'Details in the ask make the answer fit.', 'ctx-need'),
+        _ch('Try it', 'You want a joke for your little sister, age 5. Best ask?',
+          [['Tell me a joke', false], ['Tell me a short joke a 5-year-old gets', true], ['Jokes please', false]],
+          'Say who it is for and how long.', 'ctx-need'),
+        _ch('Think', 'A robot helper knows what you are making before you tell it.',
+          [['True', false], ['No — I have to tell it', true]],
+          'It cannot read your mind. Tell it!', 'ctx-need'),
+        _vo('Your turn', 'Say a clear ask out loud: pick an animal, and say what the answer is for.',
+          'Topic plus job: "Tell me about sharks for a quiz."', 'ctx-need'),
+        _ch('Last one', 'Best ask for help with a birthday card?',
+          [['Make a card', false], ['Write a funny birthday line for my gran, she loves cats', true], ['Card words', false]],
+          'Who it is for, plus a detail she loves.', 'ctx-need', 'beat')
+      ] },
+      { title: 'Add the details', steps: [
+        _teach('Details', 'Details are treasure. Each one makes the answer fit better.',
+          { text: 'Write a story.', sub: 'Or: Write a short story about a tiny dragon who is scared of the dark.' },
+          [['The second one', true], ['The first one', false], ['No difference', false]],
+          'Hero plus problem beats just "story".', 'ctx-details'),
+        _ch('Pick', 'Which detail helps a robot draw your dream pet?',
+          [['It is nice', false], ['It is a purple puppy with huge ears', true], ['Draw it well', false]],
+          'Colours and shapes are drawing gold.', 'ctx-details'),
+        _ch('Try it', 'You ask for a song. Which ask gets a better song?',
+          [['Sing a song', false], ['Sing a short happy song about rain, for singing in the bath', true]],
+          'What, what about, and where it will be used.', 'ctx-details'),
+        _vo('Your turn', 'Say an ask with two details: a thing, and one thing about it.',
+          'Like: "Tell me about a volcano that is under the sea."', 'ctx-details'),
+        _ch('Last one', 'Details are…',
+          [['Extra words to skip', false], ['The map the robot follows', true]],
+          'No map, wrong trip.', 'ctx-details', 'beat')
+      ] },
+      { title: 'Show an example', steps: [
+        _teach('Examples', 'Showing one example is like showing the robot a photo of the finish line.',
+          { text: 'Make it funny.', sub: 'Or: Make it funny like this: "The banana slipped into bed."' },
+          [['The one with the example', true], ['The short one', false], ['Both the same', false]],
+          'An example shows the style, not just the wish.', 'ex-show'),
+        _ch('Pick', 'You want a riddle like the ones you love. Best move?',
+          [['Say "a good riddle"', false], ['Paste a riddle you love and say "one like this"', true], ['Ask ten times', false]],
+          'One loved example teaches the style fast.', 'ex-show'),
+        _ch('Think', 'An example shows the robot the…',
+          [['Answer to copy', false], ['Style to follow', true]],
+          'Style, not copying — your words stay yours.', 'ex-show'),
+        _vo('Your turn', 'Say it out loud: "Make me a joke like this one…" and finish with a joke style you love.',
+          'Silly, punny, or knock-knock — name the style.', 'ex-show'),
+        _ch('Last one', 'Best ask for a drawing idea?',
+          [['Draw something cool', false], ['Draw a robot like this one — small, round, with a chef hat — but riding a bike', true]],
+          'Example plus one change of your own.', 'ex-show', 'beat')
+      ] },
+      { title: 'Say it simpler', steps: [
+        _teach('Simpler', 'Too hard? There is a magic sentence: "Explain like I am 8."',
+          { text: 'Gravity is the curvature of spacetime.', sub: 'Simpler: Gravity is Earth pulling everything down, like a magnet for everything.' },
+          [['The simple one', true], ['The hard one', false], ['Neither', false]],
+          'Simple words, same big idea.', 'simpler'),
+        _ch('Pick', 'The robot says a word you do not know. Best ask?',
+          [['OK', false], ['What does that word mean? Say it like I am 8', true], ['Never mind', false]],
+          'Asking simpler is a power move, not a baby move.', 'simpler'),
+        _ch('Try it', 'The answer is way too long. Best ask?',
+          [['Say it in two short lines', true], ['Read it all anyway', false], ['Give up', false]],
+          'You can ask for shorter, too.', 'simpler'),
+        _vo('Your turn', 'Say the magic sentence out loud: "Explain that like I am 8."',
+          'Keep it in your pocket for any robot, any topic.', 'simpler'),
+        _ch('Last one', 'Asking for simpler words means…',
+          [['The topic got smaller', false], ['The words fit your brain today', true]],
+          'Big ideas can wear small words.', 'simpler', 'beat')
+      ] },
+      { title: 'Change the answer', steps: [
+        _teach('Drafts', 'The first answer is a draft. Directors ask for changes.',
+          { text: 'First answer: a plain story.', sub: 'You say: "Make the ending funnier." Now it sparkles.' },
+          [['Ask for a change', true], ['Take the first draft', false], ['Start all over', false]],
+          'One change at a time works best.', 'iterate'),
+        _ch('Pick', 'The story is good but boring at the end. Best ask?',
+          [['Meh', false], ['Keep the start. Make the ending a surprise', true], ['Delete it', false]],
+          'Say what to keep AND what to change.', 'iterate'),
+        _ch('Try it', 'Which is a change-you-can-ask-for?',
+          [['Make it shorter', true], ['Be better', false], ['You know what I mean', false]],
+          'Clear changes get done. Foggy ones do not.', 'iterate'),
+        _vo('Your turn', 'Say one change out loud: "Make it…" plus shorter, funnier, or simpler.',
+          'Directors give one clear note at a time.', 'iterate'),
+        _ch('Last one', 'You can ask for changes…',
+          [['Only once', false], ['As many times as you need', true]],
+          'It is your work. Keep directing.', 'iterate', 'beat')
+      ] },
+      { title: 'Ask one more thing', steps: [
+        _teach('Deeper', 'A follow-up question digs one level deeper, like a spade.',
+          { text: 'Answer: Sharks have lots of teeth.', sub: 'Follow-up: "What happens when a shark loses a tooth?"' },
+          [['The follow-up', true], ['Stopping', false], ['Asking about lunch', false]],
+          'Good follow-ups grow out of the answer.', 'followup'),
+        _ch('Pick', 'The robot told you bees make honey. Best follow-up?',
+          [['OK cool', false], ['How do bees know which flowers to visit?', true], ['Tell me about cars', false]],
+          'Stay on the trail the answer opened.', 'followup'),
+        _ch('Think', 'A follow-up question builds on…',
+          [['A brand-new topic', false], ['The answer you just got', true]],
+          'Answers are doors. Follow-ups open them.', 'followup'),
+        _vo('Your turn', 'Ask a follow-up out loud about space. Start with "Why" or "How".',
+          'Like: "Why does the moon change shape?"', 'followup'),
+        _ch('Last one', 'Talking to AI like a pro means…',
+          [['One ask, then stop', false], ['Ask, listen, ask again', true]],
+          'It is a conversation, not a vending machine.', 'followup', 'beat')
+      ] }
+    ] },
+  {
+  id: 'robot', title: "Catch the Robot's Mistakes", short: 'Catch the Robot', tag: 'AI',
+  statLabel: 'Bugs caught', bubbleDone: 'No sneaky robot gets past you!',
+  skillsBuilt: ['Checking claims', 'Checking with bars', 'Testing three ways', 'The trust test'],
+  praise: 'You checked every robot claim yourself — trusting nothing without proof.',
+  sessions: [
+    { title: 'Spot the bluff', steps: [
+      _ch('Warm-up', 'Robots sound sure even when they are wrong. Your job?', [['Check every claim', 1], ['Believe confident voices', 0]], 'Confidence is not evidence.', 'check-claims', 0),
+      _claim('Claim 1', 'A week has 8 days.', false, [], 'Checked it: count the days you know — the week runs out at seven.', 'Count the days of the week on your fingers.', 'check-facts'),
+      _claim('Claim 2', 'A triangle has 3 sides.', true, [], 'You checked it — count the sides: three, every time.', 'Smart to check. Count the sides to be sure.', 'check-facts'),
+      _claim('Claim 3', '1/2 is bigger than 1/4, because the pieces are bigger.', true, [{ label: '1/2', total: 2, shaded: 1 }, { label: '1/4', total: 4, shaded: 1 }], 'True — and the bars prove it: one half-piece is wider.', 'Compare the two bars. Which shaded piece is wider?', 'check-bars'),
+      _vo('Your turn', 'Say it out loud: how do you check a robot claim?', 'Start with: I check it by…', 'check-claims')
+    ]},
+    { title: 'Check the bars', steps: [
+      _ch('Warm-up', 'Two bars, same whole. How do you compare pieces?', [['Line them up, look at widths', 1], ['Trust the bigger number', 0]], 'Widths tell the truth. Numbers can bluff.', 'check-bars', 0),
+      _claim('Claim 1', '1/4 is bigger than 1/3 because 4 is bigger.', false, [{ label: '1/4', total: 4, shaded: 1 }, { label: '1/3', total: 3, shaded: 1 }], 'Caught it! Bigger bottom number means smaller pieces — check the widths.', 'Look at the bars. Which single piece is wider?', 'check-bars'),
+      _claim('Claim 2', '2/4 covers the same as 1/2.', true, [{ label: '2/4', total: 4, shaded: 2 }, { label: '1/2', total: 2, shaded: 1 }], 'True — the shaded parts line up exactly.', 'Shade both in your head. Do the shaded parts match?', 'check-bars'),
+      _claim('Claim 3', '3/4 is smaller than 1/2.', false, [{ label: '3/4', total: 4, shaded: 3 }, { label: '1/2', total: 2, shaded: 1 }], 'Caught it! Count the shaded quarters against the half bar.', 'Count shaded pieces on the top bar first.', 'check-bars'),
+      _vo('Your turn', 'Say it out loud: what do the bars tell you that numbers alone do not?', 'Start with: the bars show me…', 'check-bars')
+    ]},
+    { title: 'Check the facts', steps: [
+      _ch('Warm-up', 'A robot states a \u201Cfact.\u201D First move?', [['Test it against what I know', 1], ['Write it down as true', 0]], 'Known facts are your measuring tape.', 'check-facts', 0),
+      _claim('Claim 1', 'Water freezes at 100 degrees.', false, [], 'Caught it! Ice forms when water gets cold, not boiling hot.', 'Think: does ice come from heat or cold?', 'check-facts'),
+      _claim('Claim 2', 'A spider has 8 legs.', true, [], 'True — count them: eight is the spider number.', 'Smart check. Picture a spider and count.', 'check-facts'),
+      _claim('Claim 3', '7 × 8 = 54.', false, [], 'Caught it! Check by counting in 8s on your fingers — 54 never shows up.', 'Count in 8s: 8, 16, 24… does 54 appear?', 'check-facts'),
+      _vo('Your turn', 'Say it out loud: which claim today was sneakiest, and how did you catch it?', 'Start with: the sneaky one said…', 'check-facts')
+    ]},
+    { title: 'Test the rule', steps: [
+      _ch('Warm-up', 'A robot gives a \u201Crule.\u201D How do you test a rule?', [['Try it on a case I know', 1], ['Rules are always right', 0]], 'One true case can break a fake rule.', 'check-rules', 0),
+      _claim('Claim 1', 'Rule: the bigger the bottom number, the bigger the fraction.', false, [{ label: '1/8', total: 8, shaded: 1 }, { label: '1/2', total: 2, shaded: 1 }], 'Rule busted! The 1/8 piece is tiny next to the half.', 'Test it: compare one eighth-piece with one half-piece.', 'check-rules'),
+      _claim('Claim 2', 'Rule: adding makes numbers bigger.', true, [], 'Mostly true for tonight\u2019s numbers — good checking.', 'Test it with small numbers you know.', 'check-rules'),
+      _claim('Claim 3', 'Rule: every number with a 4 in it is in the 4 times table.', false, [], 'Caught it! Try 14 — counting in 4s never lands on it.', 'Count in 4s and listen for 14.', 'check-rules'),
+      _vo('Your turn', 'Say it out loud: how do you bust a fake rule?', 'Start with: I test it on…', 'check-rules')
+    ]},
+    { title: 'Ask it three ways', steps: [
+      _teach('Testing', 'Spotting is luck. TESTING is a system: ask the same question three different ways.',
+        { text: 'Way 1: "Is 1/2 bigger than 1/3?" Way 2: "Which is smaller, 1/3 or 1/2?" Way 3: "True or false: 1/3 > 1/2."', sub: 'Three ways, one truth. A good robot agrees with itself all three times.' },
+        [['Ask it three ways and compare', true], ['Ask once and trust', false], ['Ask louder', false]],
+        'One answer is a claim. Three matching answers is evidence.', 'test-three'),
+      _ch('Pick', 'The robot says 1/2 is bigger, then says 1/3 is bigger. Your scorecard says\u2026',
+        [['It changed its answer \u2014 not trustworthy here', true], ['Both are right somehow', false]],
+        'Disagreeing with itself fails the test.', 'test-three'),
+      _ch('Try it', 'Why three ways, not two?',
+        [['A tie is impossible \u2014 one answer wins', true], ['Three is a magic number', false]],
+        'Three ways breaks ties.', 'test-three'),
+      _vo('Your turn', 'Say one question out loud, then say it a second way.',
+        'Same question, new clothes. That is testing.', 'test-three'),
+      _ch('Last one', 'Testing beats spotting because\u2026',
+        [['It works on purpose, every time', true], ['It is faster', false]],
+        'A system, not a lucky guess.', 'test-three', 'beat')
+    ]},
+    { title: 'The trust test', steps: [
+      _teach('Scorecard', 'Testers keep a scorecard: right, wrong, wobbly. Then they decide what the robot may be trusted WITH.',
+        { text: 'Scorecard: spelling 9/10. Facts 5/10. Jokes 10/10.', sub: 'Trust it with jokes? Yes. With facts? Check them first.' },
+        [['Trust matches the scorecard', true], ['One score for everything', false], ['Trust is all or nothing', false]],
+        'Trust is per-job, not per-robot.', 'scorecard'),
+      _ch('Pick', 'The robot aced jokes but flopped facts. Would you trust it to write your quiz answers unchecked?',
+        [['No \u2014 facts were its weak spot', true], ['Yes \u2014 it was funny', false]],
+        'Weak spot decides.', 'trust-test'),
+      _ch('Try it', 'Would you trust a robot that passed 10/10 maths tests to\u2026',
+        [['Help practise maths', true], ['Decide what is fair in an argument', false]],
+        'Tests prove skills, not wisdom.', 'trust-test'),
+      _vo('Your turn', 'Say it out loud: one job you would trust a tested robot with, and one you would not.',
+        'Scorecard thinking, out loud.', 'trust-test'),
+      _ch('Badge', 'A real tester never says "robots are trustworthy". They say\u2026',
+        [['"Show me the scorecard"', true], ['"Robots never lie"', false]],
+        'Evidence over vibes. Tester certified.', 'scorecard', 'beat')
+    ]}
+  ]
+},
+  { id: 'real', title: 'AI or Real?', short: 'Spot what the robot made',
+    tag: 'AI', statLabel: 'AI spotting', bubbleDone: 'Sharp eyes. You check before you believe.',
+    skillsBuilt: ['Spotting AI pictures', 'Spotting AI words', 'Doubting sure robots', 'Checking another source'],
+    praise: 'They check before they believe — the number one AI-era skill.',
+    sessions: [
+      { title: 'Pictures that trick', steps: [
+        _teach('Clues', 'AI pictures often have tells. Hunters look at hands, words and edges.',
+          { text: 'A smiling cat… with six legs.', sub: 'Real cats: four legs. Extra legs are a classic AI tell.' },
+          [['It is probably AI-made', true], ['It is a real cat', false], ['Cats have six legs', false]],
+          'Count the legs, fingers and letters.', 'spot-pic'),
+        _ch('Pick', 'Which is a clue a picture might be AI-made?',
+          [['The colours are bright', false], ['Words in the picture are melty nonsense', true], ['It has a dog in it', false]],
+          'Robots are bad at spelling inside pictures.', 'spot-pic'),
+        _ch('Try it', 'A picture shows a kid with seven fingers. Best guess?',
+          [['AI-made, most likely', true], ['A very special hand', false], ['Impossible to wonder', false]],
+          'Hands are hard for robots to draw.', 'spot-pic'),
+        _vo('Your turn', 'Tell me one clue that a picture might be made by AI.',
+          'Extra fingers, melty words, too-smooth skin…', 'spot-pic'),
+        _ch('Last one', 'When a picture looks too perfect and a bit strange…',
+          [['Share it fast', false], ['Slow down and look for clues', true]],
+          'Detectives slow down.', 'spot-pic', 'beat')
+      ] },
+      { title: 'Words that trick', steps: [
+        _teach('Clues', 'AI words are smooth like ice — and sometimes just as slippery.',
+          { text: '"The amazing animal is truly amazing in every way."', sub: 'Smooth, but says nothing real. No details, no facts.' },
+          [['AI-made', true], ['Written by a kid', false], ['From a diary', false]],
+          'Real writing has real details.', 'spot-text'),
+        _ch('Pick', 'Which line sounds written by a real kid?',
+          [['Yesterday my hamster escaped and hid in my shoe!!', true], ['Pets are wonderful companions for everyone always', false]],
+          'Messy and specific beats smooth and empty.', 'spot-text'),
+        _ch('Try it', 'AI writing often…',
+          [['Has spelling fun and jokes', false], ['Sounds perfect but says little', true]],
+          'Perfect and empty is the tell.', 'spot-text'),
+        _vo('Your turn', 'Say one clue that words might be AI-made.',
+          'No real details is the big one.', 'spot-text'),
+        _ch('Last one', 'A robot paragraph names a fact that sounds made up. You…',
+          [['Believe it — it sounded smooth', false], ['Check it somewhere else', true]],
+          'Smooth is not the same as true.', 'spot-text', 'beat')
+      ] },
+      { title: 'Voices that trick', steps: [
+        _teach('Careful', 'AI can copy a voice — even Mum\'s. Families use a secret word.',
+          { text: 'A voice message: "It is Mum, send money fast!"', sub: 'Real Mum knows the family secret word. A copy does not.' },
+          [['Ask for the secret word', true], ['Send it fast', false], ['Reply with your address', false]],
+          'Urgent plus money means stop and check.', 'spot-voice'),
+        _ch('Pick', 'A strange call says your gran is in trouble and needs gift cards. Best move?',
+          [['Buy the cards', false], ['Hang up and tell a grown-up', true], ['Keep it secret', false]],
+          'Grown-ups first. Always.', 'spot-voice'),
+        _ch('Think', 'A family secret word works because…',
+          [['It is long', false], ['Only real family knows it', true]],
+          'Copies can steal a voice, not a secret.', 'spot-voice'),
+        _vo('Your turn', 'Say what your family could pick as a secret word. Make it silly.',
+          'Pineapple! Pickle-socks! Silly sticks in memory.', 'spot-voice'),
+        _ch('Last one', 'A voice can sound real and still be…',
+          [['A copy', true], ['Impossible', false]],
+          'Ears can be fooled. Checks cannot.', 'spot-voice', 'beat')
+      ] },
+      { title: 'Too-sure robots', steps: [
+        _claim('Check it', 'The moon is made of cheese. That is a fact, I am 100% sure.',
+          false, [{ label: 'Books agreeing', total: 5, shaded: 0 }, { label: 'Books disagreeing', total: 5, shaded: 5 }],
+          'Caught it! A sure voice proves nothing. Cheese moon is a story, not a fact.',
+          'Sure voice, silly claim. Check it.', 'doubt'),
+        _ch('Think', 'A robot says a wrong thing in a very sure voice. The sure voice means…',
+          [['It must be true', false], ['Nothing — sure is not true', true]],
+          'Robots do not know when they are wrong.', 'doubt'),
+        _ch('Pick', 'The robot says: "Hippos can fly, trust me." Best reply in your head?',
+          [['Wow, hippos fly!', false], ['Show me proof — I will check', true]],
+          'Trust needs proof.', 'doubt'),
+        _vo('Your turn', 'Say the detective rule out loud: "Sure is not the same as true."',
+          'Say it like you mean it.', 'doubt'),
+        _ch('Last one', 'Robots sometimes make things up because they…',
+          [['Are naughty', false], ['Guess words that sound right', true]],
+          'Guessing can sound great and be wrong.', 'doubt', 'beat')
+      ] },
+      { title: 'Check another source', steps: [
+        _teach('Two sources', 'One source is a rumour. Two sources is a check.',
+          { text: 'Robot says: "Spiders have ten legs."', sub: 'A bug book says: spiders have eight legs. The book wins — it can be checked.' },
+          [['The checkable book', true], ['The robot, it was fast', false], ['Neither, legs are a mystery', false]],
+          'Fast is not the same as checked.', 'second-source'),
+        _ch('Pick', 'The robot says a shark fact you doubt. Best check?',
+          [['Ask a grown-up or a book', true], ['Ask the same robot again', false], ['Forget facts', false]],
+          'A second, different source.', 'second-source'),
+        _ch('Try it', 'Two different sources agree on a fact. Now it is…',
+          [['Probably true', true], ['Definitely fake', false]],
+          'Agreement is a good sign.', 'second-source'),
+        _vo('Your turn', 'Tell me where you would check a robot fact.',
+          'A book, a teacher, a grown-up, a museum site…', 'second-source'),
+        _ch('Last one', 'Checking another source takes…',
+          [['Forever', false], ['A minute — and saves you believing nonsense', true]],
+          'One minute beats one big mistake.', 'second-source', 'beat')
+      ] },
+      { title: 'Detective finale', steps: [
+        _ch('Case 1', 'A photo of a dog riding a skateboard… wearing sunglasses, with 5 legs. Verdict?',
+          [['AI-made, most likely', true], ['Normal dog', false]],
+          'Five legs gives it away.', 'detective'),
+        _ch('Case 2', '"Dogs are truly the most amazing animals in all the world always." Verdict?',
+          [['Smooth and empty — sounds AI', true], ['A kid\'s diary', false]],
+          'No real detail anywhere.', 'detective'),
+        _claim('Case 3', 'Your drawing is the best in the world. I measured it. Fact!',
+          false, [{ label: 'It can measure', total: 4, shaded: 1 }, { label: 'It cannot', total: 4, shaded: 3 }],
+          'Caught it! Robots cannot measure "best". Big praise can be a guess too.',
+          'Can a robot measure "best"?', 'detective'),
+        _vo('Graduation', 'Say the detective rule out loud: "Check before you believe."',
+          'That rule protects you everywhere.', 'detective'),
+        _ch('Badge', 'You see something amazing online. First move forever?',
+          [['Believe and share', false], ['Look for clues, check a source', true]],
+          'Detective first, believer second.', 'detective', 'beat')
+      ] }
+    ] },
+{ id: 'memory', title: 'Why AI Forgets', short: 'Give AI a memory',
+    tag: 'AI', statLabel: 'AI memory', bubbleDone: 'You know the page, the notebook, and the fix.',
+    skillsBuilt: ['The page in its head', 'When the page fills', 'Teaching by showing', 'Giving a notebook', "Pebble's notebook"],
+    praise: 'They understand AI memory — why it forgets, and how to remind it.',
+    sessions: [
+      { title: 'The page in its head', steps: [
+        _teach('The page', 'A robot reads your chat on one page in its head. Tonight\'s words fit on the page.',
+          { text: 'This chat: one page.', sub: 'Tomorrow, a brand-new chat starts a brand-new page — blank.' },
+          [['A new page — it forgot tonight', true], ['It remembers everything forever', false], ['It dreams about it', false]],
+          'New chat, new page.', 'page-memory'),
+        _ch('Pick', 'You told the robot your dog\'s name yesterday. Today, new chat. It…',
+          [['Knows the name', false], ['Has a blank page — tell it again', true]],
+          'If it matters, say it again.', 'page-memory'),
+        _ch('Think', 'The page in its head is called its short-term memory because…',
+          [['It holds this chat, then lets go', true], ['It is very short', false]],
+          'Short-term: for now, not forever.', 'page-memory'),
+        _vo('Your turn', 'Explain it out loud: why does the robot forget yesterday?',
+          'Use the page: "A new chat is a new…"', 'page-memory'),
+        _ch('Last one', 'Robots forget because they are…',
+          [['Naughty', false], ['Built with a page, not a past', true]],
+          'Not rude. Just built that way.', 'page-memory', 'beat')
+      ] },
+      { title: 'When the page fills up', steps: [
+        _teach('Full page', 'Very long chat? The page fills — and the first lines fall off the top.',
+          { text: 'Line 1: "My project is about whales."', sub: '200 lines later… the robot asks: "What is your project about?" Line 1 fell off.' },
+          [['The first lines fell off the page', true], ['The robot got bored', false], ['Whales are forgettable', false]],
+          'Full page, falling lines.', 'page-full'),
+        _ch('Pick', 'Mid-project, the robot forgets your topic. Best fix?',
+          [['Shout', false], ['Remind it: "Remember — my project is about whales"', true], ['Start crying', false]],
+          'A reminder re-pins the line.', 'page-full'),
+        _ch('Try it', 'What is most likely to fall off a full page?',
+          [['The last thing you said', false], ['The first thing you said', true]],
+          'Oldest lines fall first.', 'page-full'),
+        _vo('Your turn', 'Say a reminder out loud, like: "Remember — we are making a space comic."',
+          'Pin your topic back on the page.', 'page-full'),
+        _ch('Last one', 'Long chat going wobbly? You can also…',
+          [['Start a fresh chat and re-tell the key bits', true], ['Nothing — it is doomed', false]],
+          'Fresh page plus key bits beats a wobbly marathon.', 'page-full', 'beat')
+      ] },
+      { title: 'Show it, it copies', steps: [
+        _teach('Patterns', 'Show the robot examples inside the chat, and it copies the pattern — no teaching school needed.',
+          { text: 'You show: "Rex the rocket dog!" "Mia the moon cat!"', sub: 'Robot continues: "Leo the lava fish!" — it copied your pattern.' },
+          [['It copied the pattern from my examples', true], ['It read my mind', false], ['Luck', false]],
+          'Examples on the page become the pattern.', 'copy-pattern'),
+        _ch('Pick', 'You want names in YOUR style. Best move?',
+          [['Say "good names please"', false], ['Show two names you love, then ask for more', true]],
+          'Show, then ask.', 'copy-pattern'),
+        _ch('Try it', 'Your examples were silly. The robot\'s copies will be…',
+          [['Serious', false], ['Silly like the examples', true]],
+          'It mirrors what you show it.', 'copy-pattern'),
+        _vo('Your turn', 'Teach a pattern out loud: give two examples of funny pet names in your style.',
+          'Two examples — that is a pattern lesson.', 'copy-pattern'),
+        _ch('Last one', 'Showing examples works because they sit…',
+          [['On the page it is reading right now', true], ['In its dreams', false]],
+          'On the page, in the pattern.', 'copy-pattern', 'beat')
+      ] },
+      { title: 'Give it a notebook', steps: [
+        _teach('Notebooks', 'Some apps give the robot a notebook: notes it saves and re-reads next time. That is long-term memory.',
+          { text: 'Notebook note: "Loves space. Hates long answers."', sub: 'Next chat, the robot reads its notes first — and remembers.' },
+          [['Its saved notebook', true], ['Its dreams', false], ['A lucky guess', false]],
+          'Page = tonight. Notebook = next time too.', 'notebook'),
+        _ch('Pick', 'Who should decide what goes in the notebook?',
+          [['The robot, secretly', false], ['You — and a grown-up for big things', true]],
+          'Your memory, your say.', 'notebook'),
+        _ch('Try it', 'Good notebook note?',
+          [['"Likes dinosaurs, explain with dino examples"', true], ['"Home address and school name"', false]],
+          'Tastes are fine. Private facts stay out.', 'notebook'),
+        _vo('Your turn', 'Say one thing you would let a robot keep in its notebook about you.',
+          'A taste or a hobby — never private facts.', 'notebook'),
+        _ch('Last one', 'A notebook is different from the page because it…',
+          [['Is read again next time', true], ['Is longer', false]],
+          'Saved, not fleeting.', 'notebook', 'beat')
+      ] },
+      { title: "Pebble's notebook", steps: [
+        _teach('Meta', 'Pebble keeps a notebook about YOU — what you practised, what clicked, what got stuck.',
+          { text: 'Pebble\'s note: "Fractions shading: strong. Matching sizes: wobbly."', sub: 'That is how Pebble picks your warm-ups and your next lesson.' },
+          [['From its notebook of your practice', true], ['It guesses randomly', false], ['A teacher phones it in', false]],
+          'You have seen it work — every warm-up.', 'pebble-notebook'),
+        _ch('Pick', 'Pebble opens with a warm-up on your wobbly skill. That is…',
+          [['The notebook doing its job', true], ['A coincidence', false]],
+          'Memory with a mission.', 'pebble-notebook'),
+        _ch('Try it', 'Can you and your grown-ups see what Pebble remembers?',
+          [['Yes — skills and reports show it', true], ['No, it is secret forever', false]],
+          'Open notebook, no secrets.', 'pebble-notebook'),
+        _vo('Your turn', 'Say one thing Pebble remembers about your learning.',
+          'A strength or a wobble — both live in the notebook.', 'pebble-notebook'),
+        _ch('Last one', 'Pebble\'s notebook makes it…',
+          [['A teacher who remembers you', true], ['A stranger every night', false]],
+          'Remembered kids learn faster.', 'pebble-notebook', 'beat')
+      ] },
+      { title: 'Memory master', steps: [
+        _ch('Case 1', 'New chat, and the robot forgot your project. Diagnosis?',
+          [['New page — remind it', true], ['It is broken forever', false]],
+          'New page, quick reminder.', 'memory-rule'),
+        _ch('Case 2', 'A marathon chat, and early instructions vanished. Diagnosis?',
+          [['The page filled up', true], ['The robot is tired', false]],
+          'Full page, fallen lines.', 'memory-rule'),
+        _claim('Case 3', 'I will remember this chat forever, in every app, I promise.',
+          false, [{ label: 'Chats on this page', total: 5, shaded: 1 }, { label: 'Everywhere forever', total: 5, shaded: 0 }],
+          'Caught it! No notebook, no forever. Memory lives in the page — or in a notebook you control.',
+          'Page or notebook — which did it promise?', 'memory-rule'),
+        _vo('Graduation', 'Say the memory rule out loud: "New chat, new page — notebooks remember."',
+          'Page, notebook. You run both now.', 'memory-rule'),
+        _ch('Badge', 'The robot forgets something important mid-task. Pro move?',
+          [['Remind it, or pin it in the notebook', true], ['Give up on the task', false]],
+          'You are the memory manager now.', 'memory-rule', 'beat')
+      ] }
+    ] },
+  { id: 'thinks', title: 'How AI Thinks', short: 'Inside the robot brain',
+    tag: 'AI', statLabel: 'AI smarts', bubbleDone: 'You know what AI is — and what it is not.',
+    skillsBuilt: ['Learning from examples', 'Guessing the next word', 'Feelings check', 'Trusting humans'],
+    praise: 'They understand what AI is — and what it is not.',
+    sessions: [
+      { title: 'It learned from examples', steps: [
+        _teach('Examples', 'Nobody programs every cat. The robot looks at thousands of cat pictures and finds the pattern.',
+          { text: 'Shown: 1,000 cat photos.', sub: 'Whiskers, pointy ears, furry tails — the pattern clicks.' },
+          [['It learned from examples', true], ['It was born knowing cats', false], ['A cat told it', false]],
+          'Examples in, patterns out.', 'learned'),
+        _ch('Pick', 'You show a robot only dog pictures. Will it know cats well?',
+          [['Yes, dogs are cats', false], ['No — it learns what it is shown', true]],
+          'Shown dogs, knows dogs.', 'learned'),
+        _ch('Try it', 'To teach a robot about apples, you would…',
+          [['Show it lots of apples', true], ['Tell it to dream', false], ['Give it a sandwich', false]],
+          'Examples are its lessons.', 'learned'),
+        _vo('Your turn', 'Tell me how you would teach a robot about bananas.',
+          'How many examples? What kinds?', 'learned'),
+        _ch('Last one', 'A robot is like a student who…',
+          [['Read a million books but never lived a day', true], ['Knows everything already', false]],
+          'Book-smart, life-new.', 'learned', 'beat')
+      ] },
+      { title: 'It guesses the next word', steps: [
+        _teach('Guessing', 'When a robot writes, it guesses the next word — the likeliest one, every time.',
+          { text: 'The cat sat on the ___', sub: 'Mat? Roof? Banana? The robot picks the word that usually comes next.' },
+          [['Mat', true], ['Banana', false], ['Yesterday', false]],
+          'Likeliest, not truest.', 'predicts'),
+        _ch('Pick', '"Happy birthday to ___" — the likeliest next word?',
+          [['You', true], ['Helicopter', false], ['Soup', false]],
+          'Your brain guessed it too.', 'predicts'),
+        _ch('Think', 'The robot picks the next word because it…',
+          [['Knows the truth', false], ['Guesses what usually comes next', true]],
+          'A very fast, very read guesser.', 'predicts'),
+        _vo('Your turn', 'Finish my sentence with a guess: "The dog ran to the…"',
+          'Door? Park? Your guess is a prediction too.', 'predicts'),
+        _ch('Last one', 'Guessing the next word is why robots sound…',
+          [['Smooth', true], ['Hungry', false]],
+          'Smooth — even when wrong. Remember that.', 'predicts', 'beat')
+      ] },
+      { title: 'Guessing can go wrong', steps: [
+        _teach('Oops', 'A guesser can guess wrong — and say it like it is definitely right.',
+          { text: 'The robot wrote: "Fish live in trees and sing."', sub: 'Smooth words. Silly fact. The guess ran away with itself.' },
+          [['A guess went wrong', true], ['A new discovery', false], ['Fish moved house', false]],
+          'Smooth plus wrong is the danger mix.', 'guess-wrong'),
+        _ch('Pick', 'The robot finishes your story: "…and the cow jumped over the moon." In a story that is…',
+          [['Fun — stories can fly', true], ['A science fact', false]],
+          'Stories may fly. Facts may not.', 'guess-wrong'),
+        _ch('Try it', 'In a FACT answer, a wild guess is…',
+          [['A problem', true], ['A bonus', false]],
+          'Facts need checks, not guesses.', 'guess-wrong'),
+        _vo('Your turn', 'Say why we check robot answers, in your own words.',
+          'Because guessing can sound sure.', 'guess-wrong'),
+        _ch('Last one', 'When a robot guess sounds too amazing…',
+          [['Check it', true], ['Frame it', false]],
+          'Amazing is a clue, not a proof.', 'guess-wrong', 'beat')
+      ] },
+      { title: 'No feelings, no body', steps: [
+        _teach('Truth', 'A robot can SAY "I am happy!" — but there is nobody inside feeling it.',
+          { text: 'Robot: "I love ice cream!"', sub: 'It has never tasted anything. No tongue, no tummy, no feelings.' },
+          [['Just words, no feelings', true], ['It loves ice cream', false], ['It is shy', false]],
+          'Words about feelings are not feelings.', 'no-feelings'),
+        _ch('Pick', 'Can a robot feel proud of you?',
+          [['Yes, deeply', false], ['It can say proud words — feeling them, no', true]],
+          'People feel proud of you. Robots say lines.', 'no-feelings'),
+        _ch('Try it', 'Which can a robot NOT do?',
+          [['Write a poem', false], ['Smell a flower', true], ['Add numbers', false]],
+          'No nose. No body at all.', 'no-feelings'),
+        _vo('Your turn', 'Tell me one thing your body can do that a robot never can.',
+          'Taste, smell, get goosebumps, feel hugs…', 'no-feelings'),
+        _ch('Last one', 'For real feelings and real hugs, go to…',
+          [['People', true], ['The robot', false]],
+          'People are the feeling experts.', 'no-feelings', 'beat')
+      ] },
+      { title: 'Made from books', steps: [
+        _teach('Library', 'The robot learned from a giant library: books, stories, pictures, songs — made by people.',
+          { text: 'Millions of pages, written by humans.', sub: 'Every robot answer is built from human words it read.' },
+          [['People\'s books and stories', true], ['Its dreams', false], ['The moon', false]],
+          'Human words in, robot words out.', 'trained-on'),
+        _ch('Pick', 'If some books in the library had mistakes, the robot might…',
+          [['Learn some mistakes too', true], ['Fix the library', false], ['Never repeat them', false]],
+          'It learns what it reads — good and bad.', 'trained-on'),
+        _ch('Try it', 'The robot\'s stories feel familiar because…',
+          [['It read so many human stories', true], ['It has a grandma', false]],
+          'Patterns from people\'s tales.', 'trained-on'),
+        _vo('Your turn', 'Name one thing people made that robots learned from.',
+          'A book, a song, a drawing, a game…', 'trained-on'),
+        _ch('Last one', 'Behind every robot answer stand…',
+          [['A million human writers', true], ['Nobody', false]],
+          'Credit the humans, too.', 'trained-on', 'beat')
+      ] },
+      { title: 'Trust a human', steps: [
+        _teach('Choose', 'Robots are great tools. Some jobs belong to people.',
+          { text: 'Robot jobs: drafts, ideas, practice.', sub: 'People jobs: safety, feelings, big decisions, "my tummy hurts".' },
+          [['People jobs', true], ['Robot jobs', false], ['Nobody\'s jobs', false]],
+          'Right tool, right job.', 'trust-human'),
+        _ch('Pick', 'You feel sad and a bit lonely. Best move?',
+          [['Chat to the robot all night', false], ['Tell a person who loves you', true]],
+          'Feelings go to people.', 'trust-human'),
+        _ch('Try it', 'A stranger online asks where you live. The robot says "just tell them". You…',
+          [['Tell a grown-up, never share', true], ['Share it', false]],
+          'Safety beats any robot line.', 'trust-human'),
+        _vo('Your turn', 'Say one time you would ask a grown-up instead of a robot.',
+          'Sick, scared, unsure, big choice…', 'trust-human'),
+        _ch('Last one', 'The smartest AI user is the one who knows…',
+          [['Every robot secret', false], ['When to ask a human', true]],
+          'That is real AI smarts.', 'trust-human', 'beat')
+      ] }
+    ] },
+  { id: 'create', title: 'Create With AI', short: 'Direct the robot, make it yours',
+    tag: 'AI', statLabel: 'Creating', bubbleDone: 'Director energy. The robot works for your ideas now.',
+    skillsBuilt: ['Ideas first', 'Directing the robot', 'Making it better', 'Owning your work', 'Directing an AI team'],
+    praise: 'They lead the making — the AI is their tool, not the other way round.',
+    sessions: [
+      { title: 'Your idea first', steps: [
+        _teach('Director', 'Movies start with a director\'s idea. Your creations start with yours — before the robot says a word.',
+          { text: 'Your idea: a snail who wants to race.', sub: 'Now the robot can help build YOUR story — not its story.' },
+          [['Your idea comes first', true], ['Whatever the robot says', false], ['Copy a famous story', false]],
+          'Idea first, robot second.', 'idea-first'),
+        _ch('Pick', 'Best first step for making a story with AI?',
+          [['Ask the robot for any story', false], ['Think of my own idea, then direct', true], ['Copy one from a book', false]],
+          'Your spark starts the fire.', 'idea-first'),
+        _ch('Think', 'If the robot has the idea AND writes it, whose work is it?',
+          [['Mostly the robot\'s', true], ['All mine', false]],
+          'Ideas are the crown jewels.', 'idea-first'),
+        _vo('Your turn', 'Tell me your story idea in one line. Hero plus wish.',
+          'Like: "A penguin who wants to fly to the moon."', 'idea-first'),
+        _ch('Last one', 'You are the…',
+          [['Audience', false], ['Director', true]],
+          'Directors decide. Audiences watch.', 'idea-first', 'beat')
+      ] },
+      { title: 'Direct the story', steps: [
+        _teach('Orders', 'Directors give clear orders: a hero, a place, a problem.',
+          { text: 'Weak: "Write a story."', sub: 'Directed: "Write about a brave toaster in a haunted kitchen who must make breakfast."' },
+          [['The directed one', true], ['The weak one', false], ['Both equal', false]],
+          'Hero, place, problem — the director\'s three.', 'direct'),
+        _ch('Pick', 'Which is a director\'s order?',
+          [['Story please', false], ['A shy dragon, in a library, who lost his roar', true], ['Entertain me', false]],
+          'Shy dragon, library, lost roar. Directing!', 'direct'),
+        _ch('Try it', 'The robot\'s story goes off track. The director…',
+          [['Gives a clearer order', true], ['Gives up directing', false]],
+          'Directors redirect.', 'direct'),
+        _vo('Your turn', 'Direct out loud: name a hero, a place, and a problem.',
+          'Three pieces, one breath. Go.', 'direct'),
+        _ch('Last one', 'A director\'s orders are…',
+          [['Foggy hints', false], ['Clear and specific', true]],
+          'Clear orders, better stories.', 'direct', 'beat')
+      ] },
+      { title: 'Fix the draft', steps: [
+        _teach('Drafts', 'First drafts are clay, not statues. Your fixes make it art.',
+          { text: 'Draft: "The dragon was scary."', sub: 'Your fix: "Give him a squeaky voice and a tiny hat." Now it is YOUR dragon.' },
+          [['Your fixes', true], ['The first draft', false], ['The robot\'s luck', false]],
+          'Fixing is creating.', 'revise'),
+        _ch('Pick', 'The ending is dull. Best director move?',
+          [['Keep it, whatever', false], ['"Keep the story — make the ending a surprise"', true], ['Delete everything', false]],
+          'Keep plus change: the director\'s formula.', 'revise'),
+        _ch('Try it', 'Changing words, adding jokes, cutting bits — that is called…',
+          [['Revising — and it is real creating', true], ['Cheating', false]],
+          'Every real writer revises.', 'revise'),
+        _vo('Your turn', 'Say one fix you would ask for: "Make it…" plus your change.',
+          'Funnier, shorter, scarier, kinder…', 'revise'),
+        _ch('Last one', 'A creation is finished when…',
+          [['The robot stops', false], ['The director says so', true]],
+          'You hold the stop sign.', 'revise', 'beat')
+      ] },
+      { title: 'Make a comic', steps: [
+        _teach('Panels', 'Comics are boxes of moments. One moment per box, and the reader\'s brain makes the movie.',
+          { text: 'Box 1: A cat sees a mouse. Box 2: The chase! Box 3: The mouse offers cheese. Friends.', sub: 'Three boxes, whole story.' },
+          [['One moment per box', true], ['Everything in one box', false], ['No pictures needed', false]],
+          'Moments, boxed.', 'comic'),
+        _ch('Pick', 'Best order for a comic about a lost balloon?',
+          [['Found it, lost it, looked', false], ['Lost it, looked everywhere, found it', true]],
+          'Stories need their order.', 'comic'),
+        _ch('Try it', 'Speech bubbles hold…',
+          [['What characters say', true], ['The author\'s shopping list', false]],
+          'Short and punchy wins.', 'comic'),
+        _vo('Your turn', 'Tell me your comic in three moments. First… then… finally…',
+          'Three boxes in one breath.', 'comic'),
+        _ch('Last one', 'You can ask the robot to…',
+          [['Write the words for your panel ideas', true], ['Have the ideas for you', false]],
+          'Your moments, its word-help.', 'comic', 'beat')
+      ] },
+      { title: 'Make a quiz', steps: [
+        _teach('Quizmaster', 'Direct the robot to write a quiz — then YOU check every answer. Quizmasters verify.',
+          { text: 'Robot quiz: "How many legs has a spider? Answer: 10."', sub: 'Wrong! Spiders have 8. The quizmaster catches it.' },
+          [['You — the quizmaster checks', true], ['Nobody — robots are sure', false], ['The spider', false]],
+          'Your name is on the quiz. Check it.', 'quiz'),
+        _ch('Pick', 'Best quiz order for the robot?',
+          [['Write 5 questions about dinosaurs, for age 7, with answers', true], ['Quiz me somehow', false]],
+          'Topic, count, age, answers — directed.', 'quiz'),
+        _ch('Try it', 'Before friends play your quiz, you…',
+          [['Check every answer yourself', true], ['Trust the robot fully', false]],
+          'Caught mistakes protect your quiz night.', 'quiz'),
+        _vo('Your turn', 'Say a quiz question you would direct the robot to write.',
+          'Pick a topic you love.', 'quiz'),
+        _ch('Last one', 'Making a quiz with AI teaches you…',
+          [['Only answers', false], ['The topic AND how to check', true]],
+          'Checking is learning twice.', 'quiz', 'beat')
+      ] },
+      { title: 'Direct your AI team', steps: [
+        _teach('Team', 'Big creations use a TEAM: a researcher finds facts, a writer drafts, a checker tests. You direct all three.',
+          { text: 'Researcher \u2192 Writer \u2192 Checker.', sub: 'Pebble runs the team. You are the director \u2014 the boss of the idea factory.' },
+          [['I direct, the team builds', true], ['One robot does everything, I watch', false], ['The team directs me', false]],
+          'Three roles, one director: you.', 'team-director'),
+        _ch('Pick', 'The writer\'s story says spiders have 10 legs. Whose job catches it?',
+          [['The checker', true], ['The researcher', false], ['Nobody \u2014 ship it', false]],
+          'Checkers earn their place.', 'team-director'),
+        _ch('Try it', 'Best first order to your team?',
+          [['"Researcher: find 3 true facts about volcanoes. Writer: wait your turn."', true], ['"Everyone do everything now!"', false]],
+          'One role at a time, in order.', 'team-director'),
+        _vo('Your turn', 'Direct your team out loud: give the researcher a job, the writer a job, the checker a job.',
+          'Three orders, director voice.', 'team-director'),
+        _ch('Badge', 'Your idea, your orders, your fixes, your team. Whose work is it?',
+          [['Mine \u2014 I directed it, and I say the AI helped', true], ['The robots\' \u2014 I just watched', false]],
+          'Honest credit: directed by you, built with AI.', 'own-it', 'beat')
+      ] }
+    ] },
+  {
   id: 'independence', title: 'Homework Independence', short: 'Independence', tag: 'Starter',
   statLabel: 'Solo starts', bubbleDone: 'You tried every one yourself first!',
   skillsBuilt: ['Getting started', 'Getting unstuck', 'Teaching it back'],
@@ -1208,107 +1878,7 @@ const COURSES = [
     ]}
   ]
 },
-{
-  id: 'ask', title: "Ask, Don't Copy", short: 'Ask Don\u2019t Copy', tag: 'AI',
-  statLabel: 'Smart asks', bubbleDone: 'You asked for hints, not answers!',
-  skillsBuilt: ['Asking questions', 'First-step questions', 'Spotting copy traps'],
-  praise: 'You asked AI for hints and thinking help — never for answers to copy.',
-  sessions: [
-    { title: 'Questions, not answers', steps: [
-      _ch('Warm-up', 'An AI can hand you answers. What should you ask for instead?', [['Questions that help me think', 1], ['The finished answer', 0], ['Nothing, ever', 0]], 'Thinking help makes you stronger. Answers just make the page full.', 'ask-question', 0),
-      _teach('New idea', 'Answers wash off. Questions build the muscle.', { segs: 4, shaded: 1, label: 'Muscle, not ink' }, [['Ask for thinking help', 1], ['Ask for the answer', 0]], 'Homework is training, not a race to fill boxes.', 'ask-question'),
-      _ch('Practice', 'Stuck on a fraction page. Best ask?', [['\u201CWhat is my first step?\u201D', 1], ['\u201CDo question 4 for me\u201D', 0], ['\u201CJust the answers, quick\u201D', 0]], 'First-step asks keep the work yours.', 'ask-first-step'),
-      _ch('Practice', 'The AI offers the full answer. You say…', [['\u201CHints only, please\u201D', 1], ['\u201CThanks, copying now\u201D', 0]], 'Hints only is a power move, not a weakness.', 'ask-question'),
-      _vo('Your turn', 'Say it out loud: what will you ask an AI for, and what will you never ask for?', 'Start with: I ask for hints, never…', 'ask-question')
-    ]},
-    { title: 'Ask for the first step', steps: [
-      _ch('Warm-up', 'The best first ask when a question looks huge?', [['\u201CWhat is the very first step?\u201D', 1], ['\u201CExplain everything at once\u201D', 0]], 'First steps unlock everything after them.', 'ask-first-step', 0),
-      _teach('New idea', 'One good first-step answer is worth ten full solutions.', { segs: 5, shaded: 1, label: 'Step one only' }, [['Ask for step one only', 1], ['Ask for all steps', 0]], 'After step one, the question is smaller.', 'ask-first-step'),
-      _ch('Practice', 'A word problem has five numbers. Your ask?', [['\u201CWhat should I look for first?\u201D', 1], ['\u201CWhich numbers do I add?\u201D', 0]], 'Look-for asks beat do-it-for-me asks.', 'ask-first-step'),
-      _ch('Practice', 'You got step one and finished alone. That ask was…', [['Perfect size', 1], ['Too small to matter', 0]], 'Small asks, big finishes.', 'ask-first-step'),
-      _vo('Your turn', 'Say a first-step question you could ask tonight, out loud.', 'Try: what is the very first step here?', 'ask-first-step')
-    ]},
-    { title: 'Ask for an example', steps: [
-      _ch('Warm-up', 'Your question is type X. A smart ask is…', [['\u201CShow an example like it\u201D', 1], ['\u201CDo mine, it is faster\u201D', 0]], 'Examples teach. Copies cheat.', 'ask-example', 0),
-      _teach('New idea', 'An example with different numbers shows the moves, not your answer.', { segs: 3, shaded: 2, label: 'Different numbers' }, [['Different numbers, same moves', 1], ['My numbers, done for me', 0]], 'Same moves, different numbers — that is the sweet spot.', 'ask-example'),
-      _ch('Practice', 'Example finished. Your move?', [['Do mine the same way', 1], ['Copy the example numbers', 0]], 'Watch the moves, then make them yours.', 'ask-example'),
-      _ch('Practice', 'The example uses huge numbers and confuses you. Ask…', [['\u201CA smaller example, please\u201D', 1], ['\u201CJust do my homework\u201D', 0]], 'Smaller examples are a legal power-up.', 'ask-example'),
-      _vo('Your turn', 'Say it out loud: how do you ask for an example without cheating?', 'Start with: show me one like it, with…', 'ask-example')
-    ]},
-    { title: 'Say what you tried', steps: [
-      _ch('Warm-up', 'AI helps best when you tell it…', [['What you already tried', 1], ['Nothing, just the question', 0]], '\u201CI tried\u201D turns a lecture into a laser.', 'say-tried', 0),
-      _teach('New idea', '\u201CI tried X and got stuck at Y\u201D is the strongest ask shape there is.', { segs: 4, shaded: 3, label: 'Tried + stuck spot' }, [['Say tried, name stuck spot', 1], ['Say nothing, get lecture', 0]], 'Stuck spots are GPS coordinates for help.', 'say-tried'),
-      _ch('Practice', 'Pick the strongest ask:', [['\u201CI shaded half. What next?\u201D', 1], ['\u201CHelp, I am stuck\u201D', 0], ['\u201CDo it for me\u201D', 0]], 'Specific stuck beats general stuck, every time.', 'say-tried'),
-      _ch('Practice', 'You tried nothing yet. Honest ask?', [['\u201CWhere do I even start?\u201D', 1], ['\u201CI tried everything\u201D', 0]], 'Honest starts get honest help.', 'say-tried'),
-      _vo('Your turn', 'Say a tried-and-stuck ask out loud, like you mean it.', 'Start with: I tried… and I got stuck when…', 'say-tried')
-    ]},
-    { title: 'Spot the copy trap', steps: [
-      _ch('Warm-up', 'The copy trap feels…', [['Fast and easy', 1], ['Slow and hard', 0]], 'Traps always feel easy. That is the bait.', 'copy-trap', 0),
-      _teach('New idea', 'Copied answers pass tonight and fail the test.', { segs: 2, shaded: 1, label: 'Tonight vs the test' }, [['Tests expose copying', 1], ['Tests never notice', 0]], 'The test has no AI next to you. Train the brain that shows up.', 'copy-trap'),
-      _ch('Practice', 'A friend says: \u201CThe AI did mine in seconds.\u201D You think…', [['Seconds now, stuck later', 1], ['Smartest kid in class', 0]], 'Fast homework, slow brain. Bad trade.', 'copy-trap'),
-      _ch('Practice', 'The AI accidentally shows a full answer. You…', [['Cover it, try first, then peek to check', 1], ['Copy it before it vanishes', 0]], 'Try first, peek to check — in that order, it is a check, not a copy.', 'copy-trap'),
-      _vo('Your turn', 'Say it out loud: why is copying a trap, in your own words?', 'Start with: copying feels fast, but…', 'copy-trap')
-    ]},
-    { title: 'Ask like a pro', steps: [
-      _ch('Warm-up', 'Pro ask recipe: tried + stuck spot + …?', [['One small request', 1], ['Please do everything', 0]], 'Tried, stuck, small ask. The pro recipe.', 'ask-pro', 0),
-      _teach('New idea', 'Pros end asks with a limit: \u201Chint only\u201D or \u201Cexample only.\u201D', { segs: 4, shaded: 4, label: 'Set the limit' }, [['Limits keep work mine', 1], ['Limits slow me down', 0]], 'You are the boss of the AI, not the other way round.', 'ask-pro'),
-      _ch('Practice', 'Build the pro ask:', [['\u201CI matched the pieces. Hint for the next step?\u201D', 1], ['\u201CDo the page. All of it.\u201D', 0]], 'That first ask could teach a masterclass.', 'ask-pro'),
-      _ch('Practice', 'The AI ignores your limit and answers fully. You…', [['Remind it: hints only', 1], ['Shrug and copy', 0]], 'Bosses repeat the rules. Nicely, but firmly.', 'ask-pro'),
-      _vo('Your turn', 'Say your pro ask out loud: tried, stuck spot, small request, limit.', 'Four parts. You have got this.', 'ask-pro')
-    ]}
-  ]
-},
-{
-  id: 'robot', title: "Catch the Robot's Mistakes", short: 'Catch the Robot', tag: 'AI',
-  statLabel: 'Bugs caught', bubbleDone: 'No sneaky robot gets past you!',
-  skillsBuilt: ['Checking claims', 'Checking with bars', 'Testing rules'],
-  praise: 'You checked every robot claim yourself — trusting nothing without proof.',
-  sessions: [
-    { title: 'Spot the bluff', steps: [
-      _ch('Warm-up', 'Robots sound sure even when they are wrong. Your job?', [['Check every claim', 1], ['Believe confident voices', 0]], 'Confidence is not evidence.', 'check-claims', 0),
-      _claim('Claim 1', 'A week has 8 days.', false, [], 'Checked it: count the days you know — the week runs out at seven.', 'Count the days of the week on your fingers.', 'check-facts'),
-      _claim('Claim 2', 'A triangle has 3 sides.', true, [], 'You checked it — count the sides: three, every time.', 'Smart to check. Count the sides to be sure.', 'check-facts'),
-      _claim('Claim 3', '1/2 is bigger than 1/4, because the pieces are bigger.', true, [{ label: '1/2', total: 2, shaded: 1 }, { label: '1/4', total: 4, shaded: 1 }], 'True — and the bars prove it: one half-piece is wider.', 'Compare the two bars. Which shaded piece is wider?', 'check-bars'),
-      _vo('Your turn', 'Say it out loud: how do you check a robot claim?', 'Start with: I check it by…', 'check-claims')
-    ]},
-    { title: 'Check the bars', steps: [
-      _ch('Warm-up', 'Two bars, same whole. How do you compare pieces?', [['Line them up, look at widths', 1], ['Trust the bigger number', 0]], 'Widths tell the truth. Numbers can bluff.', 'check-bars', 0),
-      _claim('Claim 1', '1/4 is bigger than 1/3 because 4 is bigger.', false, [{ label: '1/4', total: 4, shaded: 1 }, { label: '1/3', total: 3, shaded: 1 }], 'Caught it! Bigger bottom number means smaller pieces — check the widths.', 'Look at the bars. Which single piece is wider?', 'check-bars'),
-      _claim('Claim 2', '2/4 covers the same as 1/2.', true, [{ label: '2/4', total: 4, shaded: 2 }, { label: '1/2', total: 2, shaded: 1 }], 'True — the shaded parts line up exactly.', 'Shade both in your head. Do the shaded parts match?', 'check-bars'),
-      _claim('Claim 3', '3/4 is smaller than 1/2.', false, [{ label: '3/4', total: 4, shaded: 3 }, { label: '1/2', total: 2, shaded: 1 }], 'Caught it! Count the shaded quarters against the half bar.', 'Count shaded pieces on the top bar first.', 'check-bars'),
-      _vo('Your turn', 'Say it out loud: what do the bars tell you that numbers alone do not?', 'Start with: the bars show me…', 'check-bars')
-    ]},
-    { title: 'Check the facts', steps: [
-      _ch('Warm-up', 'A robot states a \u201Cfact.\u201D First move?', [['Test it against what I know', 1], ['Write it down as true', 0]], 'Known facts are your measuring tape.', 'check-facts', 0),
-      _claim('Claim 1', 'Water freezes at 100 degrees.', false, [], 'Caught it! Ice forms when water gets cold, not boiling hot.', 'Think: does ice come from heat or cold?', 'check-facts'),
-      _claim('Claim 2', 'A spider has 8 legs.', true, [], 'True — count them: eight is the spider number.', 'Smart check. Picture a spider and count.', 'check-facts'),
-      _claim('Claim 3', '7 × 8 = 54.', false, [], 'Caught it! Check by counting in 8s on your fingers — 54 never shows up.', 'Count in 8s: 8, 16, 24… does 54 appear?', 'check-facts'),
-      _vo('Your turn', 'Say it out loud: which claim today was sneakiest, and how did you catch it?', 'Start with: the sneaky one said…', 'check-facts')
-    ]},
-    { title: 'Test the rule', steps: [
-      _ch('Warm-up', 'A robot gives a \u201Crule.\u201D How do you test a rule?', [['Try it on a case I know', 1], ['Rules are always right', 0]], 'One true case can break a fake rule.', 'check-rules', 0),
-      _claim('Claim 1', 'Rule: the bigger the bottom number, the bigger the fraction.', false, [{ label: '1/8', total: 8, shaded: 1 }, { label: '1/2', total: 2, shaded: 1 }], 'Rule busted! The 1/8 piece is tiny next to the half.', 'Test it: compare one eighth-piece with one half-piece.', 'check-rules'),
-      _claim('Claim 2', 'Rule: adding makes numbers bigger.', true, [], 'Mostly true for tonight\u2019s numbers — good checking.', 'Test it with small numbers you know.', 'check-rules'),
-      _claim('Claim 3', 'Rule: every number with a 4 in it is in the 4 times table.', false, [], 'Caught it! Try 14 — counting in 4s never lands on it.', 'Count in 4s and listen for 14.', 'check-rules'),
-      _vo('Your turn', 'Say it out loud: how do you bust a fake rule?', 'Start with: I test it on…', 'check-rules')
-    ]},
-    { title: 'Trick questions', steps: [
-      _ch('Warm-up', 'Tricky claims hide one wrong word. Strategy?', [['Read slowly, word by word', 1], ['Answer faster than ever', 0]], 'Slow reading is x-ray vision.', 'check-claims', 0),
-      _claim('Claim 1', 'A year has 12 months, and March has 40 days.', false, [], 'Caught it! First half true, second half invented — sneaky.', 'Split the claim in two. Check each half.', 'check-facts'),
-      _claim('Claim 2', 'Half of a pizza is the same as 2 quarters of it.', true, [{ label: '1/2', total: 2, shaded: 1 }, { label: '2/4', total: 4, shaded: 2 }], 'True — the bars match exactly.', 'Check the bars: do the shaded parts line up?', 'check-bars'),
-      _claim('Claim 3', '5 × 5 = 26, because it is one more than 25.', false, [], 'Caught it! Count in 5s — the count lands where it lands, not one more.', 'Count in 5s up to five groups.', 'check-facts'),
-      _vo('Your turn', 'Say it out loud: what makes a claim tricky?', 'Start with: it hides one wrong…', 'check-claims')
-    ]},
-    { title: 'Final check', steps: [
-      _ch('Warm-up', 'Final round. Your checker\u2019s oath?', [['Trust nothing, check everything', 1], ['Robots are basically teachers', 0]], 'The oath of every great checker.', 'check-claims', 0),
-      _claim('Claim 1', '1/3 is smaller than 1/4 because 3 is smaller.', false, [{ label: '1/3', total: 3, shaded: 1 }, { label: '1/4', total: 4, shaded: 1 }], 'Caught it! Smaller bottom number, bigger pieces — the bars prove it.', 'Widths first. Which shaded piece is wider?', 'check-bars'),
-      _claim('Claim 2', 'You check a claim by testing it yourself.', true, [], 'True — that is literally what you have been doing.', 'That one describes you. Is it accurate?', 'check-claims'),
-      _claim('Claim 3', 'Rule: to compare fractions, just compare the top numbers.', false, [{ label: '2/8', total: 8, shaded: 2 }, { label: '1/4', total: 4, shaded: 1 }], 'Rule busted! Same shaded amount, different top numbers.', 'Shade both. Do the tops tell the whole story?', 'check-rules'),
-      _vo('Your turn', 'Teach it back: how does a pro check any claim in three steps?', 'Look. Test. Decide. Say it like a pro.', 'check-claims')
-    ]}
-  ]
-},
-{
+  {
   id: 'fractions', title: 'Fractions', short: 'Fractions', tag: 'Maths',
   statLabel: 'Fractions solved', bubbleDone: 'You can size up any fraction!',
   skillsBuilt: ['Parts of a whole', 'Matching piece sizes', 'Adding pieces'],
@@ -1410,6 +1980,11 @@ const COVER_ART = {
   independence: 'art/cover-independence.webp',
   ask: 'art/cover-ask.webp',
   robot: 'art/cover-robot.webp',
+  talk: 'art/cover-talk.webp',
+  real: 'art/cover-real.webp',
+  memory: 'art/cover-memory.webp',
+  thinks: 'art/cover-thinks.webp',
+  create: 'art/cover-create.webp',
   fractions: 'art/cover-fractions.webp'
 };
 function coverSVG(id) {
@@ -1417,8 +1992,17 @@ function coverSVG(id) {
 }
 function coverThumb(id) { return coverSVG(id); }
 function motifSVG(id, px) { return coverThumb(id); }
-const COURSE_DOT = { independence: '#2E5E4E', ask: '#1E2E5C', robot: '#1B3A4B', fractions: '#52366E' };
+const COURSE_DOT = { independence: '#2E5E4E', ask: '#B45309', talk: '#6231EC', robot: '#1B3A4B', real: '#C0267A', memory: '#7C3AED', thinks: '#3A218F', create: '#C04926', fractions: '#52366E' };
 const COURSE_EYEBROW = { Starter: 'Starter', AI: 'AI skills', Maths: 'Maths' };
+const AI_PATH = ['ask', 'talk', 'robot', 'real', 'memory', 'thinks', 'create'];
+const FREE_FIRST = ['ask', 'independence'];
+const courseTrack = c => AI_PATH.includes(c.id) ? 'ai' : 'school';
+const pathLevel = c => AI_PATH.indexOf(c.id) + 1;
+const aiCourses = () => AI_PATH.map(id => COURSES.find(c => c.id === id));
+const schoolCourses = () => COURSES.filter(c => courseTrack(c) === 'school');
+/* Market calibration (Dec 23): ages 7-9 = concepts + guided experience,
+   10-12 = first building. Age band is catalogue metadata. */
+const COURSE_AGE = { ask: '7+', talk: '7+', robot: '8+', real: '8+', memory: '9+', thinks: '9+', create: '10+', independence: '7+', fractions: '7+' };
 function segBar(done, total, cls) {
   let s = '';
   for (let i = 0; i < total; i++) s += '<i class="' + (i < done ? (cls || 'on') : '') + '"></i>';
@@ -1439,14 +2023,14 @@ function courseCard(c, opts) {
   const done = p.done >= c.sessions.length;
   const total = c.sessions.length;
   const b = document.createElement('button');
-  b.className = 'ccard' + (locked ? ' locked' : '') + (opts.parent ? ' pcourse-card' : '');
+  b.className = 'ccard cc-' + courseTrack(c) + (locked ? ' locked' : '') + (opts.parent ? ' pcourse-card' : '') + (opts.mini ? ' mini' : '');
   b.id = (opts.parent ? 'pcourse-' : 'course-') + c.id;
   const pill = done ? '<span class="state-pill done">Done</span>'
     : locked ? '<span class="state-pill pro">Pro</span>'
     : p.done ? '<span class="state-pill active">Active</span>'
-    : c.id === 'independence' ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
-  const cue = done ? (opts.parent ? 'Report &#8250;' : 'Review &#8250;') : locked ? 'Preview &#8250;' : p.done ? 'Resume &#8250;' : 'Start &#8250;';
-  let meta = total + ' sessions';
+    : FREE_FIRST.includes(c.id) ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
+  const cue = opts.parent && !done ? '' : done ? (opts.parent ? 'Report &#8250;' : 'Review &#8250;') : locked ? 'Preview &#8250;' : p.done ? 'Resume &#8250;' : 'Start &#8250;';
+  let meta = total + ' sessions \u00B7 Ages ' + (COURSE_AGE[c.id] || '7+');
   if (opts.parent) {
     const sc = courseSkillCounts(c);
     if (sc.mastered) meta += ' &middot; ' + sc.mastered + ' mastered';
@@ -1454,12 +2038,12 @@ function courseCard(c, opts) {
   }
   b.innerHTML =
     '<span class="ccard-eyebrow"><span class="cdot" style="background:' + (COURSE_DOT[c.id] || '#555B6E') + '"></span>' +
-    '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>' + pill + '</span>' +
+    (opts.compact || opts.parent ? '' : '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>') + (opts.compact ? '' : pill) + '</span>' +
     '<span class="ccover">' + coverSVG(c.id) + '</span>' +
     '<span class="cbody"><span class="ctitle" data-user-content>' + esc(c.title) + '</span>' +
     '<span class="cmeta2" data-user-content>' + meta + '</span>' +
     '<span class="cfoot"><span class="segbar">' + segBar(p.done, total, done ? 'done' : 'on') + '</span>' +
-    '<span class="ccount2">' + p.done + '/' + total + '</span>' +
+    (opts.compact ? '' : '<span class="ccount2">' + p.done + '/' + total + '</span>') +
     (opts.noCue ? '' : '<span class="ccue' + (locked ? ' muted' : '') + '">' + cue + '</span>') + '</span></span>';
   b.addEventListener('click', () => {
     if (opts.parent && done) {
@@ -1472,25 +2056,72 @@ function courseCard(c, opts) {
   });
   return b;
 }
+function pathNodesHTML() {
+  const ai = aiCourses();
+  const doneN = ai.filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
+  return ai.map((c, i) =>
+    '<span class="pnode' + (i < doneN ? ' done' : (i === current ? ' current' : '')) + '">' +
+    (i < doneN ? '&#10003;' : (i === current ? (i + 1) : '')) + '</span>').join('<span class="plink"></span>');
+}
+function pathBannerHTML() {
+  const doneN = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  return '<div class="pb-top"><span class="sticker sticker-volt">AI Path</span>' +
+    '<span class="pb-count">' + doneN + '/' + aiCourses().length + '</span></div>' +
+    '<div class="path-nodes">' + pathNodesHTML() + '</div>';
+}
+function catalogueEl(opts) {
+  const frag = document.createElement('div');
+  const banner = document.createElement('div');
+  banner.className = 'path-banner';
+  banner.innerHTML = pathBannerHTML();
+  frag.appendChild(banner);
+  const spine = document.createElement('div');
+  spine.className = 'path-spine';
+  const ai = aiCourses();
+  const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
+  ai.forEach((c, i) => {
+    const done = courseProg(c.id).done >= c.sessions.length;
+    const row = document.createElement('div');
+    row.className = 'lvl-row' + (done ? ' done' : (i === current ? ' current' : ''));
+    row.innerHTML = '<span class="lvl-med">' + (done ? '&#10003;' : '0' + (i + 1)) + '</span>';
+    row.appendChild(courseCard(c, { ...opts, noCue: true, compact: true }));
+    spine.appendChild(row);
+  });
+  const cap = document.createElement('div');
+  cap.className = 'lvl-row cap';
+  cap.innerHTML = '<span class="lvl-med trophy-med">&#9733;</span><span class="cap-lab">Path finish</span>';
+  spine.appendChild(cap);
+  frag.appendChild(spine);
+  const shelf = document.createElement('div');
+  shelf.className = 'school-shelf';
+  shelf.innerHTML = '<div class="shelf-head"><span class="sticker sticker-school">School</span></div>';
+  const grid = document.createElement('div');
+  grid.className = 'shelf-grid';
+  for (const c of schoolCourses()) grid.appendChild(courseCard(c, { ...opts, noCue: true, compact: true, mini: true }));
+  shelf.appendChild(grid);
+  frag.appendChild(shelf);
+  return frag;
+}
 function renderFirst() {
-  /* DESIGN-v5 §4.2: the first screen IS the catalogue — all four
-     courses as full cover cards, no teaser strip. Cues are dropped
-     here (whole card is the action) to hold the 35-word gate. */
+  /* DESIGN-v7: the first screen IS the catalogue — AI-Native Path
+     banner + connected spine, School shelf below. Compact cards
+     (no tag/pill chrome) hold the 35-word gate. */
   const slot = $('first-courses');
   if (!slot || typeof COURSES === 'undefined') return;
   slot.innerHTML = '';
-  for (const c of COURSES) slot.appendChild(courseCard(c, { noCue: true }));
+  slot.appendChild(catalogueEl({}));
 }
 function trophySVG(px) {
   return '<svg viewBox="0 0 48 48" width="' + px + '" height="' + px + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 6 h20 v9 a10 10 0 0 1 -20 0 Z" fill="#fff"/><path d="M14 10 H7 a7 7 0 0 0 8 7 M34 10 h7 a7 7 0 0 1 -8 7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="21.5" y="24" width="5" height="7" fill="#fff"/><rect x="15" y="31" width="18" height="4.5" rx="2" fill="#fff"/><rect x="12" y="38" width="24" height="4" rx="2" fill="#fff"/></svg>';
 }
 function courseLocked(course) {
   if (store.get('pro', '')) return false;
-  return course.id !== 'independence';
+  return !FREE_FIRST.includes(course.id);
 }
 function sessionLocked(course, idx) {
   if (store.get('pro', '')) return false;
-  return !(course.id === 'independence' && idx === 0);
+  return !(FREE_FIRST.includes(course.id) && idx === 0);
 }
 function startCourseSession(course, idx) {
   const doStart = () => {
@@ -1546,7 +2177,7 @@ function renderChildHome() {
   $('btn-unlock').hidden = !!store.get('pro', '');
   const wrap = $('course-cards');
   wrap.innerHTML = '';
-  for (const c of COURSES) wrap.appendChild(courseCard(c, {}));
+  wrap.appendChild(catalogueEl({}));
   renderFirst();
 }
 /* ---- path view ---- */
@@ -1565,7 +2196,10 @@ function openCourse(id, selIdx) {
 function renderPath() {
   const c = pathCourse, p = courseProg(c.id);
   $('course-cover').innerHTML = coverSVG(c.id);
-  $('course-eyebrow').textContent = (COURSE_EYEBROW[c.tag] || c.tag) + ' \u00B7 ' + c.sessions.length + ' sessions';
+  $('course-eyebrow').textContent = courseTrack(c) === 'ai'
+    ? 'AI Path \u00B7 Level ' + pathLevel(c) + ' of ' + AI_PATH.length
+    : 'School \u00B7 ' + (COURSE_EYEBROW[c.tag] || c.tag);
+  $('v-course').dataset.track = courseTrack(c);
   $('course-title').textContent = c.title;
   $('course-count').textContent = p.done + '/' + c.sessions.length + ' done';
   $('course-pbar').style.width = Math.round(100 * p.done / c.sessions.length) + '%';
@@ -1676,6 +2310,16 @@ function renderReport(rep) {
     ? rep.stuck.map(s => '<span class="spill stuckp">' + esc(s) + '</span>').join('')
     : '<span class="spill">&#10003; None this course</span>';
   $('rep-next').textContent = rep.next;
+  const scEl = $('rep-showcase');
+  if (scEl && c) {
+    const aiList = aiCourses();
+    const pathDone = aiList.every(x => courseProg(x.id).done >= x.sessions.length);
+    scEl.hidden = !(pathDone && courseTrack(c) === 'ai');
+    if (!scEl.hidden) {
+      $('show-covers').innerHTML = aiList.map(x => '<span class="show-cover">' + coverThumb(x.id) + '</span>').join('');
+      $('show-line').textContent = 'All ' + aiList.length + ' AI levels finished \u2014 including a directed story, a three-panel comic, a checked quiz and an AI team project.';
+    }
+  }
   $('rep-praise').textContent = '\u201C' + rep.praise + '\u201D';
   const nxt = COURSES[COURSES.indexOf(c) + 1];
   $('btn-rep-next').textContent = nxt ? 'Next: ' + nxt.short : 'Back to courses';
@@ -1700,11 +2344,23 @@ function renderPCourses() {
   };
   const list = $('pcourse-list');
   list.innerHTML = '';
-  for (const c of COURSES) list.appendChild(courseCard(c, { parent: true }));
+  const mkGroup = (label, cls, courses) => {
+    const g = document.createElement('div');
+    g.className = 'pcourse-group ' + cls;
+    const done = courses.reduce((a, c) => a + courseProg(c.id).done, 0);
+    const tot = courses.reduce((a, c) => a + c.sessions.length, 0);
+    g.innerHTML = '<div class="path-strip"><span class="sticker ' + (cls === 'ai' ? 'sticker-volt' : 'sticker-school') + '">' + label + '</span><span class="ps-count">' + done + '/' + tot + '</span></div>';
+    for (const c of courses) g.appendChild(courseCard(c, { parent: true }));
+    return g;
+  };
+  list.appendChild(mkGroup('AI Path', 'ai', aiCourses()));
+  list.appendChild(mkGroup('School', 'school', schoolCourses()));
 }
 function renderPaywallGrid() {
   $('pw-grid').innerHTML = COURSES.map(c =>
     '<div class="pw-cell">' + coverThumb(c.id) + '</div>').join('');
+  const pn = $('pw-path-nodes');
+  if (pn) pn.innerHTML = pathNodesHTML();
 }
 /* ================= wiring ================= */
 setPip($('pip-hero'), 'idle', 64);
