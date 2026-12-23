@@ -18,45 +18,23 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/* ================= Pebble (companion character, one SVG) ================= */
+/* ================= Pebble (companion character, painted art) =================
+   DESIGN-v5: Pebble is generated gouache illustration (Neon character
+   lock, DESIGN-v5 §2), one consistent terracotta river stone across
+   four painted state tiles. Engine states map onto the painted
+   states: idle->greeting, listening->greeting, thinking->thinking,
+   celebrating->celebrating, stuck->stuck-with-you. */
+const PEBBLE_ART = {
+  idle: 'art/pebble-greeting.webp',
+  listening: 'art/pebble-greeting.webp',
+  thinking: 'art/pebble-thinking.webp',
+  celebrating: 'art/pebble-celebrating.webp',
+  stuck: 'art/pebble-stuck.webp'
+};
 function pebble(state, size) {
-  /* DESIGN-v4 §2: river-stone construction, terracotta clay, ink outline,
-     flat planes only (crown crescent + base band), no specular dots. */
-  const ink = '#141926';
-  const body = 'M60 24 C42 24 27 33 21 52 C16 70 21 91 34 98 C45 103 75 103 86 98 C99 91 104 70 99 52 C93 33 78 24 60 24 Z';
-  const eye = (cx, cy, ry) => '<ellipse cx="' + cx + '" cy="' + cy + '" rx="2.6" ry="' + ry + '" fill="' + ink + '"/>';
-  const brow = (d) => '<path d="' + d + '" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>';
-  const faces = {
-    idle: brow('M42 49 Q47 46 52 49') + brow('M68 49 Q73 46 78 49') +
-      eye(47, 58, 3.4) + eye(73, 58, 3.4) +
-      '<path d="M54 67 Q60 72 66 67" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>',
-    listening: brow('M42 47 Q47 44 52 47') + brow('M68 47 Q73 44 78 47') +
-      eye(49, 58, 3.9) + eye(75, 58, 3.9) +
-      '<ellipse cx="60" cy="69" rx="2.8" ry="3.4" fill="' + ink + '"/>' +
-      '<path d="M103 40 Q109 46 103 52" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>' +
-      '<path d="M108 34 Q117 46 108 58" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>',
-    thinking: brow('M42 48 H52') + brow('M68 45 Q73 42 78 45') +
-      eye(50, 55, 3.4) + eye(76, 55, 3.4) +
-      '<path d="M55 69 Q61 67 66 69" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>' +
-      '<circle cx="102" cy="34" r="1.5" fill="' + ink + '"/><circle cx="108" cy="27" r="2" fill="' + ink + '"/><circle cx="114" cy="20" r="2.5" fill="' + ink + '"/>',
-    celebrating: brow('M42 46 Q47 43 52 46') + brow('M68 46 Q73 43 78 46') +
-      '<path d="M43 59 Q47 54 51 59" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M69 59 Q73 54 77 59" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M50 64 Q60 78 70 64 Z" fill="' + ink + '"/>' +
-      '<path d="M55 71 Q60 74 65 71" fill="none" stroke="#F2D2A9" stroke-width="2.25" stroke-linecap="round"/>' +
-      '<circle cx="24" cy="26" r="3" fill="#254EDB"/>' +
-      '<path d="M96 18 l4 4 -4 4 -4 -4 Z" fill="#E89B48"/>' +
-      '<rect x="100" y="33" width="8" height="3" rx="1.5" fill="#2E5E4E"/>'
-  };
-  return '<svg viewBox="0 0 120 120" width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pebble">' +
-    '<ellipse cx="60" cy="104" rx="34" ry="4" fill="#E2DDD2"/>' +
-    '<path d="' + body + '" fill="#D96B4F"/>' +
-    '<path d="M31 45 C35 33 47 27 59 26 C45 29 37 35 34 47 Z" fill="#E5846B"/>' +
-    '<path d="M25 83 C31 95 45 100 60 100 C75 100 89 95 95 83 C87 92 74 96 60 96 C46 96 33 92 25 83 Z" fill="#C85C41"/>' +
-    '<ellipse cx="36" cy="65" rx="5.5" ry="3.2" fill="#F0A890"/>' +
-    '<ellipse cx="84" cy="65" rx="5.5" ry="3.2" fill="#F0A890"/>' +
-    '<path d="' + body + '" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>' +
-    (faces[state] || faces.idle) + '</svg>';
+  const src = PEBBLE_ART[state] || PEBBLE_ART.idle;
+  return '<img class="pip-img" src="' + src + '" width="' + size + '" height="' + size +
+    '" alt="" aria-hidden="true" draggable="false">';
 }
 function setPip(el, state, size) { if (el) el.innerHTML = pebble(state, size); }
 
@@ -598,7 +576,8 @@ function celebrateThen(next) {
   setTimeout(next, 900);
 }
 function nudge(step, second) {
-  setPip($('pip-session'), 'thinking', 56);
+  /* DESIGN-v5 §4.5: two misses on a step -> Pebble's stuck-with-you art */
+  setPip($('pip-session'), run.wrongs >= 2 ? 'stuck' : 'thinking', 56);
   $('bubble').textContent = step.nudge;
   if (second) maybeGenerateNudge(step);
 }
@@ -1424,81 +1403,19 @@ function setCourseProg(id, patch) {
   all[id] = { ...courseProg(id), ...patch };
   store.set('courses', all);
 }
-/* DESIGN-v4 §3: per-course cover scenes, one flat illustration system.
-   Scenes are drawn on a 358x126 canvas; containers crop with slice. */
-function coverScene(id) {
-  const ink = '#141926';
-  const scenes = {
-    independence:
-      '<rect width="358" height="126" fill="#FBEAD2"/>' +
-      '<path d="M0 86 Q90 42 180 68 T358 60 V126 H0 Z" fill="#F3D9B5"/>' +
-      '<polygon points="232,64 196,98 118,98 196,60" fill="#FFF9F0" opacity="0.5"/>' +
-      '<rect y="98" width="358" height="28" fill="#F0D6B3"/>' +
-      '<g stroke="' + ink + '" stroke-width="2" stroke-linejoin="round">' +
-      '<path d="M64 54 C80 48 96 48 110 54 V94 C96 88 80 88 64 94 Z" fill="#FFF9F0"/>' +
-      '<path d="M110 54 C124 48 140 48 156 54 V94 C140 88 124 88 110 94 Z" fill="#FFF9F0"/>' +
-      '<path d="M110 54 V94" fill="none"/></g>' +
-      '<path d="M72 65 H102 M72 75 H102" stroke="#2E5E4E" stroke-width="2" stroke-linecap="round"/>' +
-      '<path d="M120 63 l4 5 l8 -10 M120 76 l4 5 l8 -10 M120 89 l4 5 l8 -10" stroke="#2E5E4E" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M292 98 C292 70 268 56 242 54" fill="none" stroke="#2E5E4E" stroke-width="4" stroke-linecap="round"/>' +
-      '<path d="M226 52 h34 l-6 13 h-22 Z" fill="#2E5E4E"/>' +
-      '<ellipse cx="292" cy="100" rx="20" ry="4" fill="#2E5E4E"/>' +
-      '<rect x="282" y="90" width="46" height="10" rx="2" fill="#D96B4F" transform="rotate(-4 305 95)"/>' +
-      '<rect x="238" y="99" width="27" height="5" rx="2.5" fill="#E89B48" transform="rotate(18 251 101)"/>',
-    ask:
-      '<rect width="358" height="126" fill="#E4ECFA"/>' +
-      '<rect x="26" y="16" width="96" height="26" rx="13" fill="#D3E0F7"/>' +
-      '<rect x="222" y="10" width="112" height="30" rx="15" fill="#D3E0F7"/>' +
-      '<path d="M124 58 Q180 16 238 54" fill="none" stroke="#E26D5A" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 8"/>' +
-      '<rect y="98" width="358" height="28" fill="#CEDBF5"/>' +
-      '<rect x="84" y="86" width="52" height="13" fill="#1E2E5C"/>' +
-      '<rect x="78" y="28" width="64" height="60" rx="8" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
-      '<path d="M99 48 C99 38 121 38 121 48 C121 55 110 56 110 64" fill="none" stroke="#4F75D6" stroke-width="6" stroke-linecap="round"/><circle cx="110" cy="74" r="3.8" fill="#4F75D6"/>' +
-      '<g transform="rotate(3 268 68)">' +
-      '<rect x="226" y="36" width="86" height="64" rx="6" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
-      '<path d="M240 56 H282 M240 69 H268" stroke="#1E2E5C" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="288" cy="84" r="7" fill="none" stroke="#4F75D6" stroke-width="2"/></g>' +
-      '<rect x="292" y="90" width="21" height="6" rx="3" fill="#4F75D6" transform="rotate(24 302 93)"/>',
-    robot:
-      '<rect width="358" height="126" fill="#DFF3EC"/>' +
-      '<path d="M58 100 A92 92 0 0 1 242 100 Z" fill="#CFEBE1"/>' +
-      '<rect y="98" width="358" height="28" fill="#C6E6DA"/>' +
-      '<path d="M101 38 V26" stroke="#1B3A4B" stroke-width="3" stroke-linecap="round"/>' +
-      '<circle cx="101" cy="22" r="4.5" fill="#D95D39"/>' +
-      '<rect x="57" y="56" width="7" height="17" rx="3.5" fill="#1B3A4B"/>' +
-      '<rect x="138" y="56" width="7" height="17" rx="3.5" fill="#1B3A4B"/>' +
-      '<rect x="64" y="38" width="74" height="58" rx="14" fill="#2D8A74" stroke="' + ink + '" stroke-width="2"/>' +
-      '<circle cx="86" cy="62" r="6" fill="#FDFBF7"/><circle cx="116" cy="62" r="6" fill="#FDFBF7"/>' +
-      '<path d="M89 81 H113" stroke="#FDFBF7" stroke-width="2.5" stroke-linecap="round"/>' +
-      '<g transform="rotate(-4 241 78)">' +
-      '<rect x="192" y="56" width="98" height="45" rx="4" fill="#FDFBF7" stroke="' + ink + '" stroke-width="2"/>' +
-      '<rect x="202" y="65" width="58" height="7" fill="#1B3A4B"/>' +
-      '<rect x="202" y="77" width="42" height="7" fill="#2D8A74"/>' +
-      '<rect x="202" y="89" width="50" height="7" fill="#1B3A4B"/>' +
-      '<ellipse cx="238" cy="80" rx="21" ry="13" fill="none" stroke="#D95D39" stroke-width="2.5"/></g>' +
-      '<circle cx="272" cy="88" r="15" fill="#FDFBF7" opacity="0.55" stroke="#1B3A4B" stroke-width="5"/>' +
-      '<rect x="282" y="97" width="23" height="7" rx="3.5" fill="#1B3A4B" transform="rotate(40 293 100)"/>',
-    fractions:
-      '<rect width="358" height="126" fill="#F7EED4"/>' +
-      '<path d="M34 100 A76 76 0 0 1 186 100 Z" fill="#F1E4C2"/>' +
-      '<rect y="98" width="358" height="28" fill="#EADCB8"/>' +
-      '<circle cx="104" cy="64" r="30" fill="#D99B26" stroke="' + ink + '" stroke-width="2"/>' +
-      '<path d="M104 34 V94 M74 64 H104" stroke="#F7EED4" stroke-width="2.5"/>' +
-      '<path d="M118 64 L118 36 A28 28 0 0 1 146 64 Z" fill="#C95B48" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
-      '<rect x="196" y="80" width="128" height="15" fill="#52366E"/>' +
-      '<rect x="196" y="61" width="64" height="15" fill="#D99B26"/>' +
-      '<rect x="196" y="42" width="32" height="15" fill="#FFFDF8" stroke="' + ink + '" stroke-width="1.5"/>' +
-      '<g><rect x="28" y="105" width="112" height="11" fill="#FFFDF8" stroke="' + ink + '" stroke-width="1.5"/>' +
-      '<path d="M40 105 v5 M52 105 v5 M64 105 v5 M76 105 v5 M88 105 v5 M100 105 v5 M112 105 v5 M124 105 v5" stroke="' + ink + '" stroke-width="1.5"/></g>'
-  };
-  return scenes[id] || '';
-}
+/* DESIGN-v5: course covers are generated gouache illustrations
+   (Neon scene prompts, DESIGN-v5 §3) — full-bleed painted scenes,
+   Pebble in every cover as the same character. No code-drawn art. */
+const COVER_ART = {
+  independence: 'art/cover-independence.webp',
+  ask: 'art/cover-ask.webp',
+  robot: 'art/cover-robot.webp',
+  fractions: 'art/cover-fractions.webp'
+};
 function coverSVG(id) {
-  return '<svg viewBox="0 0 358 126" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + coverScene(id) + '</svg>';
+  return '<img class="cover-img" src="' + (COVER_ART[id] || '') + '" alt="" aria-hidden="true" draggable="false">';
 }
-function coverThumb(id) {
-  return '<svg viewBox="0 0 358 126" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + coverScene(id) + '</svg>';
-}
+function coverThumb(id) { return coverSVG(id); }
 function motifSVG(id, px) { return coverThumb(id); }
 const COURSE_DOT = { independence: '#2E5E4E', ask: '#1E2E5C', robot: '#1B3A4B', fractions: '#52366E' };
 const COURSE_EYEBROW = { Starter: 'Starter', AI: 'AI skills', Maths: 'Maths' };
@@ -1543,7 +1460,7 @@ function courseCard(c, opts) {
     '<span class="cmeta2" data-user-content>' + meta + '</span>' +
     '<span class="cfoot"><span class="segbar">' + segBar(p.done, total, done ? 'done' : 'on') + '</span>' +
     '<span class="ccount2">' + p.done + '/' + total + '</span>' +
-    '<span class="ccue' + (locked ? ' muted' : '') + '">' + cue + '</span></span></span>';
+    (opts.noCue ? '' : '<span class="ccue' + (locked ? ' muted' : '') + '">' + cue + '</span>') + '</span></span>';
   b.addEventListener('click', () => {
     if (opts.parent && done) {
       const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === c.id) || buildCourseReport(c);
@@ -1556,11 +1473,13 @@ function courseCard(c, opts) {
   return b;
 }
 function renderFirst() {
-  const slot = $('first-course');
+  /* DESIGN-v5 §4.2: the first screen IS the catalogue — all four
+     courses as full cover cards, no teaser strip. Cues are dropped
+     here (whole card is the action) to hold the 35-word gate. */
+  const slot = $('first-courses');
   if (!slot || typeof COURSES === 'undefined') return;
   slot.innerHTML = '';
-  slot.appendChild(courseCard(COURSES[0], {}));
-  $('teaser-thumbs').innerHTML = COURSES.slice(1).map(c => '<span class="teaser-thumb">' + coverThumb(c.id) + '</span>').join('');
+  for (const c of COURSES) slot.appendChild(courseCard(c, { noCue: true }));
 }
 function trophySVG(px) {
   return '<svg viewBox="0 0 48 48" width="' + px + '" height="' + px + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 6 h20 v9 a10 10 0 0 1 -20 0 Z" fill="#fff"/><path d="M14 10 H7 a7 7 0 0 0 8 7 M34 10 h7 a7 7 0 0 1 -8 7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="21.5" y="24" width="5" height="7" fill="#fff"/><rect x="15" y="31" width="18" height="4.5" rx="2" fill="#fff"/><rect x="12" y="38" width="24" height="4" rx="2" fill="#fff"/></svg>';
@@ -1792,9 +1711,6 @@ setPip($('pip-hero'), 'idle', 64);
 setPip($('pip-child'), 'idle', 56);
 renderFirst();
 $('btn-first-parent').addEventListener('click', () => { renderParentDash(); show('v-parent'); });
-const goCourses = () => { show('v-child'); requestAnimationFrame(() => { const el = $('courses'); if (el) el.scrollIntoView({ block: 'start' }); }); };
-$('btn-all-courses').addEventListener('click', goCourses);
-$('btn-teaser').addEventListener('click', goCourses);
 $('dash-courses-all').addEventListener('click', () => show('v-pcourses'));
 $('dash-history-go').addEventListener('click', () => { renderTonight(); show('v-tonight'); });
 $('dash-skills-go').addEventListener('click', () => {
