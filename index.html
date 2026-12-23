@@ -8,83 +8,110 @@
 </head>
 <body>
 
-<!-- First screen: mode choice, split canvas -->
+<!-- First screen: tonight card + course library + parent strip (DESIGN-v4 §7.1) -->
 <section class="view first" id="v-first">
-  <div class="zone-child">
-    <p class="wordmark"><span class="mini-pip" id="pip-first"></span>Homework</p>
-    <div class="bubble-row">
-      <div class="bubble">Ready for tonight?</div>
+  <header class="app-header">
+    <p class="wordmark">Homework</p>
+    <div class="role-switch"><span class="on">Child</span><button id="btn-first-parent">Parent</button></div>
+  </header>
+  <div class="first-body">
+    <div class="card tonight-card">
+      <div class="tonight-top">
+        <div class="pip-hero" id="pip-hero"></div>
+        <div class="tonight-mid">
+          <p class="eyebrow accent">Tonight</p>
+          <p class="tonight-title">Ready tonight?</p>
+          <p class="worksheet-mini"><span class="ws-ic"></span>No page yet</p>
+        </div>
+      </div>
+      <button class="cta" id="btn-sit">Sit with me</button>
     </div>
-    <div class="pip-hero" id="pip-hero"></div>
-    <div class="preview-card">
-      <div class="sheet-mini"><span></span><span></span><span></span></div>
-      <p class="preview-label">Tonight&rsquo;s worksheet</p>
-      <p class="preview-dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></p>
+    <div class="section-head">
+      <p class="sect dark">Courses</p>
+      <button class="linklike" id="btn-all-courses">All &#8250;</button>
     </div>
-    <button class="cta" id="btn-sit">Sit with me</button>
-  </div>
-  <div class="zone-parent">
-    <p class="kicker">For parents</p>
-    <p class="trust-badge">Hints only. Never answers.</p>
-    <div class="row2">
-      <button class="pbtn" id="btn-brief-go">Method brief</button>
-      <button class="pbtn flat" id="btn-history-go">Tonight history</button>
+    <div id="first-course"></div>
+    <button class="card teaser" id="btn-teaser">
+      <span class="teaser-thumbs" id="teaser-thumbs"></span>
+      <span class="teaser-label">+3 courses &#8250;</span>
+    </button>
+    <div class="card parent-strip">
+      <p class="eyebrow muted">Parents</p>
+      <div class="parent-links">
+        <button id="btn-brief-go">Method brief &#8250;</button>
+        <span class="vrule"></span>
+        <button id="btn-history-go">Tonight history &#8250;</button>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- Child home -->
+<!-- Child home (DESIGN-v4 §7.2) -->
 <section class="view child" id="v-child" hidden>
-  <div class="topbar">
-    <p class="greet">Hi</p>
-    <button class="switch" id="btn-to-parent">Parent</button>
-  </div>
-  <div class="pip-row">
+  <header class="app-header">
+    <p class="wordmark">Homework</p>
+    <div class="role-switch"><span class="on">Child</span><button id="btn-to-parent">Parent</button></div>
+  </header>
+  <div class="recall-row">
     <div class="pip-med" id="pip-child"></div>
-    <div class="bubble-col">
-      <div class="bubble" id="child-bubble" data-user-content>Pick a course, or snap tonight&rsquo;s page!</div>
-    </div>
+    <p class="recall-bubble" id="child-bubble" data-user-content>Pick a course, or snap tonight&rsquo;s page!</p>
   </div>
-  <p class="sect">Tonight</p>
-  <div class="strip3">
-    <button class="strip-main" id="btn-photo">Snap worksheet</button>
-    <button class="strip-btn" id="btn-pick">Photos</button>
-    <button class="strip-btn warm" id="tile-sprint">60s Sprint</button>
-  </div>
-  <div class="strip3 practice">
-    <button class="strip-btn" id="tile-fractions">Fractions</button>
-    <button class="strip-btn" id="tile-words">Word problems</button>
-    <button class="strip-btn" id="tile-sample">Sample</button>
-  </div>
-  <button class="nextup" id="nextup" hidden>
-    <span class="nu-pill">Next up</span>
-    <span class="nu-title" id="nextup-title" data-user-content></span>
-    <span class="nu-dot" id="nextup-dot"></span>
-    <span class="chev">&#8250;</span>
+  <button class="card continue-card" id="nextup">
+    <span class="cont-top"><span class="eyebrow accent" id="nextup-eyebrow">Next up</span><span class="cont-count" id="nextup-count"></span></span>
+    <span class="cont-row">
+      <span class="cont-thumb" id="nextup-thumb"></span>
+      <span class="cont-mid"><span class="cont-title" id="nextup-course" data-user-content></span><span class="cont-sub" id="nextup-title" data-user-content></span></span>
+    </span>
+    <span class="cont-foot"><span class="segbar" id="nextup-segs"></span><span class="cont-cta" id="nextup-cta">Start</span></span>
   </button>
-  <div class="courses-head">
+  <p class="sect">Tonight</p>
+  <div class="tonight-grid">
+    <button class="tcell" id="btn-photo"><span class="tic tic-cam"></span>Snap page</button>
+    <button class="tcell" id="btn-pick"><span class="tic tic-pic"></span>Photos</button>
+    <button class="tcell" id="tile-sprint"><span class="tic tic-timer"></span>60s Sprint</button>
+    <button class="tcell" id="tile-fractions"><span class="tic tic-bars"></span>Fractions</button>
+    <button class="tcell" id="tile-words"><span class="tic tic-lines"></span>Word problems</button>
+    <button class="tcell" id="tile-sample"><span class="tic tic-sheet"></span>Sample</button>
+  </div>
+  <div class="section-head" id="courses">
     <p class="sect dark">Courses</p>
     <button class="unlock-pill" id="btn-unlock">Unlock</button>
   </div>
   <div id="course-cards"></div>
 </section>
 
-<!-- Course path -->
+<!-- Course detail: hero + curriculum spine (DESIGN-v4 §7.3) -->
 <section class="view child" id="v-course" hidden>
-  <div class="topbar">
-    <button class="backbtn" id="btn-course-back" aria-label="Back">&#8249;</button>
-    <p class="greet" id="course-title" data-user-content></p>
-    <span class="ccount" id="course-count"></span>
-  </div>
-  <div class="pbar"><i id="course-pbar"></i></div>
-  <div class="path" id="path-nodes"></div>
-  <div class="launch-card" id="launch-card">
-    <div class="launch-mid">
-      <p class="launch-meta" id="launch-meta"></p>
-      <p class="launch-title" id="launch-title" data-user-content></p>
+  <header class="app-header pushed">
+    <button class="header-back" id="btn-course-back">&#8249; Back</button>
+    <p class="header-label">Course</p>
+    <span class="header-spacer"></span>
+  </header>
+  <div class="card hero-card">
+    <div class="hero-cover" id="course-cover"></div>
+    <div class="hero-body">
+      <p class="eyebrow muted" id="course-eyebrow"></p>
+      <p class="hero-title" id="course-title" data-user-content></p>
+      <div class="guide-row">
+        <span class="pip-small" id="pip-course"></span>
+        <span class="guide-lab">With Pebble</span>
+        <span class="guide-count" id="course-count"></span>
+      </div>
+      <div class="launch-mid">
+        <p class="launch-meta" id="launch-meta" data-user-content></p>
+        <p class="launch-title" id="launch-title" data-user-content></p>
+      </div>
+      <button class="cta" id="btn-launch">Start</button>
+      <div class="pbar"><i id="course-pbar"></i></div>
     </div>
-    <button class="cta small" id="btn-launch">Start</button>
   </div>
+  <p class="sect dark">Skills</p>
+  <div class="skill-pills" id="course-skills"></div>
+  <div class="section-head">
+    <p class="sect dark">Lessons</p>
+    <span class="sect-note" id="lessons-note"></span>
+  </div>
+  <div class="card curr-list" id="path-nodes"></div>
 </section>
 
 <!-- Course complete -->
@@ -159,8 +186,8 @@
   </div>
   <div class="ring-stage">
     <svg class="ring" viewBox="0 0 216 216" aria-hidden="true">
-      <circle cx="108" cy="108" r="96" fill="none" stroke="#EADCB8" stroke-width="14"/>
-      <circle id="ring-sweep" cx="108" cy="108" r="96" fill="none" stroke="#2563EB" stroke-width="14" stroke-linecap="round" transform="rotate(-90 108 108)"/>
+      <circle cx="108" cy="108" r="96" fill="none" stroke="#E5E0D6" stroke-width="14"/>
+      <circle id="ring-sweep" cx="108" cy="108" r="96" fill="none" stroke="#254EDB" stroke-width="14" stroke-linecap="round" transform="rotate(-90 108 108)"/>
     </svg>
     <div class="medallion">
       <p class="mtime" id="sprint-time">1:00</p>
@@ -196,29 +223,48 @@
   <button class="pbtn flat wide" id="btn-wrap-courses" hidden>Pick next course</button>
 </section>
 
-<!-- Parent home -->
+<!-- Parent home: dashboard (DESIGN-v4 §7.5) -->
 <section class="view parent" id="v-parent" hidden>
-  <div class="topbar">
-    <p class="ptitle">Parent</p>
-    <button class="switch warm" id="btn-to-child">Child mode</button>
-  </div>
+  <header class="app-header">
+    <p class="wordmark">Homework</p>
+    <div class="role-switch"><button id="btn-to-child">Child</button><span class="on">Parent</span></div>
+  </header>
   <nav class="subnav"><button class="on" data-nav="brief">Brief</button><button data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
-  <div class="sheet-card">
-    <div class="sheet-thumb"><span></span><span></span><span></span></div>
-    <div class="sheet-mid"><p class="sheet-title">Tonight&rsquo;s homework</p><p class="sheet-sub">Brief in 60 seconds</p></div>
+  <div class="card dash" id="dash-courses">
+    <div class="dash-head"><p class="eyebrow muted">Courses</p><button class="linklike" id="dash-courses-all">All 4 &#8250;</button></div>
+    <div id="dash-course-rows"></div>
   </div>
-  <button class="cta" id="btn-p-photo">Photograph homework</button>
-  <div class="row2">
-    <button class="pbtn" id="btn-p-pick">Pick a photo</button>
-    <button class="pbtn" id="btn-p-type">Type it instead</button>
+  <div class="card dash" id="dash-learner">
+    <div class="dash-head"><p class="eyebrow muted">Skills</p><button class="linklike" id="dash-skills-go">Summary &#8250;</button></div>
+    <div class="dash-stats">
+      <div class="dstat"><p class="dnum" id="dash-mastered">0</p><p class="dlab mastered">Mastered</p></div>
+      <span class="vrule"></span>
+      <div class="dstat"><p class="dnum" id="dash-stuck">0</p><p class="dlab stuck">Stuck</p></div>
+      <span class="vrule"></span>
+      <div class="dstat"><p class="dnum" id="dash-next">0</p><p class="dlab next">Next</p></div>
+    </div>
+    <p class="dash-cue" id="dash-cue" data-user-content></p>
   </div>
-  <p class="sect dark">Try a sample</p>
-  <button class="sample" id="sample-fractions">Fractions worksheet</button>
-  <button class="sample" id="sample-volcano">Volcanoes reading</button>
-  <div class="latest-card" id="latest-summary" hidden>
-    <p class="kicker">Latest session</p>
-    <p class="latest-line" id="latest-line"></p>
-    <button class="mini-link blue" id="btn-latest-open">View summary</button>
+  <div class="card dash" id="dash-report">
+    <div class="dash-head"><p class="eyebrow muted">Latest report</p><button class="linklike" id="dash-history-go">History &#8250;</button></div>
+    <div class="dash-report-row">
+      <p class="dash-report-line" id="dash-report-line" data-user-content>Ready after lesson 1</p>
+      <button class="linklike" id="dash-report-open">Sample &#8250;</button>
+    </div>
+  </div>
+  <div class="card dash intake">
+    <div class="dash-head"><p class="eyebrow accent">Method brief</p><span class="dash-note">60s guide</span></div>
+    <p class="intake-title">Snap tonight&rsquo;s page</p>
+    <button class="cta" id="btn-p-photo">Photograph homework</button>
+    <div class="row2">
+      <button class="pbtn" id="btn-p-pick">Pick a photo</button>
+      <button class="pbtn" id="btn-p-type">Type it instead</button>
+    </div>
+    <div class="sample-row">
+      <span class="try-lab">Try:</span>
+      <button class="sample-chip" id="sample-fractions">Fractions</button>
+      <button class="sample-chip" id="sample-volcano">Volcanoes</button>
+    </div>
   </div>
 </section>
 
@@ -248,7 +294,7 @@
 <!-- Parent summary -->
 <section class="view parent" id="v-summary" hidden>
   <div class="topbar">
-    <p class="ptitle" id="sum-title">Tonight&rsquo;s summary</p>
+    <p class="ptitle" id="sum-title" data-user-content>Tonight&rsquo;s summary</p>
     <div class="langseg" id="langseg">
       <button data-lang="en" class="on">EN</button><button data-lang="es">ES</button><button data-lang="zh">&#20013;&#25991;</button>
     </div>
@@ -259,10 +305,10 @@
     <div class="kpi"><p class="bnum green" id="sum-solo">0 / 0</p><p class="blab" data-i18n="solo">Solved solo</p></div>
     <div class="kpi"><p class="bnum blue" id="sum-sprint">0</p><p class="blab" data-i18n="sprint">60s Sprint</p></div>
   </div>
-  <div class="sumcard blue-bar"><p class="sumk" data-i18n="worked">Worked on</p><p class="sumv" id="sum-worked"></p></div>
-  <div class="sumcard coral-bar"><p class="sumk coral" data-i18n="stuck">Got stuck</p><p class="sumv" id="sum-stuck"></p></div>
-  <div class="sumcard green-bar"><p class="sumk green" data-i18n="clicked">What clicked</p><p class="sumv" id="sum-clicked"></p></div>
-  <div class="sumcard praise"><div class="praise-row"><p class="sumk" data-i18n="praise">Praise line</p><button class="copybtn" id="btn-copy" data-i18n="copy">Copy</button></div><p class="praise-q" id="sum-praise"></p></div>
+  <div class="sumcard blue-bar"><p class="sumk" data-i18n="worked">Worked on</p><p class="sumv" id="sum-worked" data-user-content></p></div>
+  <div class="sumcard coral-bar"><p class="sumk coral" data-i18n="stuck">Got stuck</p><p class="sumv" id="sum-stuck" data-user-content></p></div>
+  <div class="sumcard green-bar"><p class="sumk green" data-i18n="clicked">What clicked</p><p class="sumv" id="sum-clicked" data-user-content></p></div>
+  <div class="sumcard praise"><div class="praise-row"><p class="sumk" data-i18n="praise">Praise line</p><button class="copybtn" id="btn-copy" data-i18n="copy">Copy</button></div><p class="praise-q" id="sum-praise" data-user-content></p></div>
   <div class="row2">
     <button class="cta small2" id="btn-sum-share" data-i18n="share">Share summary</button>
     <button class="pbtn" id="btn-sum-history" data-i18n="history">View history</button>
@@ -285,13 +331,17 @@
   <p class="empty-note" id="tonight-empty" hidden>No sessions yet tonight.</p>
 </section>
 
-<!-- Parent courses -->
+<!-- Parent courses (DESIGN-v4 §7.6) -->
 <section class="view parent" id="v-pcourses" hidden>
   <div class="topbar">
     <p class="ptitle">Parent</p>
     <button class="switch warm" id="btn-pcourses-child">Child mode</button>
   </div>
   <nav class="subnav"><button data-nav="brief">Brief</button><button class="on" data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
+  <div class="card pcourses-bar">
+    <p class="pcourses-total" id="pcourses-total">0/30 sessions</p>
+    <button class="cta compact" id="btn-unlock-all">Unlock all</button>
+  </div>
   <div id="pcourse-list"></div>
 </section>
 
@@ -302,9 +352,9 @@
     <button class="switch warm" id="btn-report-child">Child mode</button>
   </div>
   <nav class="subnav"><button data-nav="brief">Brief</button><button class="on" data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
-  <div class="sheet-card">
-    <span class="motif" id="rep-motif"></span>
-    <div class="sheet-mid"><p class="sheet-title" id="rep-title" data-user-content></p><p class="sheet-sub" id="rep-sub"></p></div>
+  <div class="card report-hero">
+    <span class="rep-thumb" id="rep-motif"></span>
+    <div class="sheet-mid"><p class="eyebrow muted">Course report</p><p class="sheet-title" id="rep-title" data-user-content></p><p class="sheet-sub" id="rep-sub"></p></div>
     <span class="done-pill">Done</span>
   </div>
   <div class="kpis">
@@ -319,22 +369,26 @@
   <button class="cta" id="btn-rep-next">Back to courses</button>
 </section>
 
-<!-- Paywall -->
+<!-- Paywall (DESIGN-v4 §7.8) -->
 <section class="view parent" id="v-paywall" hidden>
-  <div class="topbar"><span class="lib-pill">All-access library</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
-  <div class="pw-hero">
-    <div class="pip-small" id="pip-paywall"></div>
-    <div><h1 class="title26">Every course.</h1><p class="pw-sub">New courses added.</p></div>
-  </div>
-  <div class="pw-grid" id="pw-grid"></div>
+  <div class="pw-top"><span class="lib-pill">All-access library</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
+  <div class="pw-mosaic" id="pw-grid"></div>
+  <h1 class="title26 pw-head">Every course. Calm homework.</h1>
+  <ul class="pw-checks">
+    <li>All 4 Pebble courses</li>
+    <li>Hints only, never answers</li>
+    <li>Nightly parent reports</li>
+  </ul>
   <div class="timeline">
-    <p><span>Today</span><span>All courses open &middot; $0</span></p>
-    <p><span>Day 5</span><span>Trial reminder</span></p>
-    <p><span>Day 7</span><span>$24.99/mo &middot; Cancel anytime</span></p>
+    <p class="eyebrow accent">7-day free trial</p>
+    <p><span>Today</span><span class="tl-val">Unlock all &middot; $0</span></p>
+    <p><span>Day 5</span><span class="tl-val">Reminder</span></p>
+    <p><span>Day 7</span><span class="tl-val">$24.99/mo</span></p>
   </div>
-  <button class="cta" id="btn-trial">Try 7 days free</button>
+  <p class="pw-price">$24.99/mo after trial &middot; Cancel anytime</p>
+  <button class="cta" id="btn-trial">Start 7-day free trial</button>
   <button class="pbtn flat wide" id="btn-notnow">Not now</button>
-  <p class="cancel-line">Restore</p>
+  <p class="cancel-line">Restore &middot; Terms &middot; Privacy</p>
 </section>
 
 <div id="status" role="status" aria-live="polite"></div>

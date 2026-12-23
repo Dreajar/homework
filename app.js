@@ -20,32 +20,42 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 /* ================= Pebble (companion character, one SVG) ================= */
 function pebble(state, size) {
+  /* DESIGN-v4 §2: river-stone construction, terracotta clay, ink outline,
+     flat planes only (crown crescent + base band), no specular dots. */
+  const ink = '#141926';
+  const body = 'M60 24 C42 24 27 33 21 52 C16 70 21 91 34 98 C45 103 75 103 86 98 C99 91 104 70 99 52 C93 33 78 24 60 24 Z';
+  const eye = (cx, cy, ry) => '<ellipse cx="' + cx + '" cy="' + cy + '" rx="2.6" ry="' + ry + '" fill="' + ink + '"/>';
+  const brow = (d) => '<path d="' + d + '" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>';
   const faces = {
-    idle: '<ellipse cx="43" cy="56" rx="4.5" ry="5.5" fill="#2B1412"/><circle cx="44.5" cy="54" r="1.6" fill="#FFFFFF"/>' +
-          '<ellipse cx="77" cy="56" rx="4.5" ry="5.5" fill="#2B1412"/><circle cx="78.5" cy="54" r="1.6" fill="#FFFFFF"/>' +
-          '<path d="M 52 66 Q 60 72 68 66" fill="none" stroke="#2B1412" stroke-width="3" stroke-linecap="round"/>',
-    listening: '<ellipse cx="43" cy="56" rx="5.5" ry="6.5" fill="#2B1412"/><circle cx="45" cy="53.5" r="2" fill="#FFFFFF"/>' +
-          '<ellipse cx="77" cy="56" rx="5.5" ry="6.5" fill="#2B1412"/><circle cx="79" cy="53.5" r="2" fill="#FFFFFF"/>' +
-          '<circle cx="60" cy="68" r="3.5" fill="#2B1412"/>',
-    thinking: '<ellipse cx="46" cy="52" rx="4.2" ry="5" fill="#2B1412"/><ellipse cx="80" cy="52" rx="4.2" ry="5" fill="#2B1412"/>' +
-          '<path d="M 71 43 Q 78 40 84 44" fill="none" stroke="#2B1412" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<path d="M 55 67 Q 60 65 65 67" fill="none" stroke="#2B1412" stroke-width="3" stroke-linecap="round"/>' +
-          '<circle cx="99" cy="26" r="2.5" fill="#F25C4D"/><circle cx="106" cy="19" r="3" fill="#F25C4D"/><circle cx="113" cy="13" r="3.5" fill="#F25C4D"/>',
-    celebrating: '<path d="M 36 57 Q 43 49 50 57" fill="none" stroke="#2B1412" stroke-width="3.5" stroke-linecap="round"/>' +
-          '<path d="M 70 57 Q 77 49 84 57" fill="none" stroke="#2B1412" stroke-width="3.5" stroke-linecap="round"/>' +
-          '<path d="M 49 64 Q 60 78 71 64 Z" fill="#2B1412"/><path d="M 54 70 Q 60 74 66 70" fill="none" stroke="#FF968A" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<path d="M 22 22 l 2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5 Z" fill="#FFD166"/>' +
-          '<path d="M 96 30 l 2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 Z" fill="#2563EB"/>'
+    idle: brow('M42 49 Q47 46 52 49') + brow('M68 49 Q73 46 78 49') +
+      eye(47, 58, 3.4) + eye(73, 58, 3.4) +
+      '<path d="M54 67 Q60 72 66 67" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>',
+    listening: brow('M42 47 Q47 44 52 47') + brow('M68 47 Q73 44 78 47') +
+      eye(49, 58, 3.9) + eye(75, 58, 3.9) +
+      '<ellipse cx="60" cy="69" rx="2.8" ry="3.4" fill="' + ink + '"/>' +
+      '<path d="M103 40 Q109 46 103 52" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M108 34 Q117 46 108 58" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>',
+    thinking: brow('M42 48 H52') + brow('M68 45 Q73 42 78 45') +
+      eye(50, 55, 3.4) + eye(76, 55, 3.4) +
+      '<path d="M55 69 Q61 67 66 69" fill="none" stroke="' + ink + '" stroke-width="2.25" stroke-linecap="round"/>' +
+      '<circle cx="102" cy="34" r="1.5" fill="' + ink + '"/><circle cx="108" cy="27" r="2" fill="' + ink + '"/><circle cx="114" cy="20" r="2.5" fill="' + ink + '"/>',
+    celebrating: brow('M42 46 Q47 43 52 46') + brow('M68 46 Q73 43 78 46') +
+      '<path d="M43 59 Q47 54 51 59" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M69 59 Q73 54 77 59" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M50 64 Q60 78 70 64 Z" fill="' + ink + '"/>' +
+      '<path d="M55 71 Q60 74 65 71" fill="none" stroke="#F2D2A9" stroke-width="2.25" stroke-linecap="round"/>' +
+      '<circle cx="24" cy="26" r="3" fill="#254EDB"/>' +
+      '<path d="M96 18 l4 4 -4 4 -4 -4 Z" fill="#E89B48"/>' +
+      '<rect x="100" y="33" width="8" height="3" rx="1.5" fill="#2E5E4E"/>'
   };
-  const aura = state === 'listening'
-    ? '<circle cx="60" cy="64" r="52" fill="#FFDAD5" opacity="0.55"/><circle cx="60" cy="64" r="44" fill="#F25C4D" opacity="0.16"/>' : '';
   return '<svg viewBox="0 0 120 120" width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pebble">' +
-    aura +
-    '<ellipse cx="60" cy="110" rx="34" ry="4.5" fill="#DFC996" opacity="0.65"/>' +
-    '<path d="M 34 106 C 18 106, 14 90, 16 68 C 18 46, 20 24, 30 20 C 39 17, 46 25, 60 25 C 74 25, 81 17, 90 20 C 100 24, 102 46, 104 68 C 106 90, 102 106, 86 106 Z" fill="#F25C4D" stroke="#C6392C" stroke-width="3" stroke-linejoin="round"/>' +
-    '<ellipse cx="60" cy="89" rx="23" ry="13.5" fill="#FF968A" opacity="0.55"/>' +
-    '<ellipse cx="34" cy="67" rx="6" ry="3.5" fill="#FFD166" opacity="0.85"/>' +
-    '<ellipse cx="86" cy="67" rx="6" ry="3.5" fill="#FFD166" opacity="0.85"/>' +
+    '<ellipse cx="60" cy="104" rx="34" ry="4" fill="#E2DDD2"/>' +
+    '<path d="' + body + '" fill="#D96B4F"/>' +
+    '<path d="M31 45 C35 33 47 27 59 26 C45 29 37 35 34 47 Z" fill="#E5846B"/>' +
+    '<path d="M25 83 C31 95 45 100 60 100 C75 100 89 95 95 83 C87 92 74 96 60 96 C46 96 33 92 25 83 Z" fill="#C85C41"/>' +
+    '<ellipse cx="36" cy="65" rx="5.5" ry="3.2" fill="#F0A890"/>' +
+    '<ellipse cx="84" cy="65" rx="5.5" ry="3.2" fill="#F0A890"/>' +
+    '<path d="' + body + '" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>' +
     (faces[state] || faces.idle) + '</svg>';
 }
 function setPip(el, state, size) { if (el) el.innerHTML = pebble(state, size); }
@@ -450,6 +460,7 @@ function show(id) {
   window.scrollTo(0, 0);
   if (id === 'v-child' && typeof COURSES !== 'undefined') renderChildHome();
   if (id === 'v-pcourses' && typeof COURSES !== 'undefined') renderPCourses();
+  if (id === 'v-parent' && typeof COURSES !== 'undefined') renderParentDash();
 }
 let statusTimer = null;
 function status(msg) {
@@ -508,7 +519,7 @@ function renderStep() {
     renderRail();
     $('q-count').textContent = '';
   }
-  setPip($('pip-session'), 'idle', 96);
+  setPip($('pip-session'), 'idle', 56);
   $('q-pill').textContent = step.pill;
   $('q-pill').className = 'qpill' + (step.qIndex < 0 ? ' warm' : '');
   $('q-text').textContent = step.qIndex >= 0 && S.qlabels[step.qIndex] ? S.qlabels[step.qIndex] : S.title;
@@ -548,7 +559,7 @@ function renderStep() {
     }
   } else if (step.type === 'chips' || step.type === 'teach') {
     chips.hidden = false;
-    if (step.chips.length <= 2) chips.classList.add('single'); else chips.classList.remove('single');
+    if (step.chips.length <= 2 || step.chips.some(c => c.t.length > 13)) chips.classList.add('single'); else chips.classList.remove('single');
     for (const c of step.chips) {
       const b = document.createElement('button');
       b.className = 'chip'; b.textContent = c.t;
@@ -583,11 +594,11 @@ function renderStep() {
   }
 }
 function celebrateThen(next) {
-  setPip($('pip-session'), 'celebrating', 96);
+  setPip($('pip-session'), 'celebrating', 56);
   setTimeout(next, 900);
 }
 function nudge(step, second) {
-  setPip($('pip-session'), 'thinking', 96);
+  setPip($('pip-session'), 'thinking', 56);
   $('bubble').textContent = step.nudge;
   if (second) maybeGenerateNudge(step);
 }
@@ -620,7 +631,7 @@ function claimTap(step, c, btn) {
       if (run.wrongs === 0) run.caught = (run.caught || 0) + 1;
       $('claim-wrap').classList.add('caught');
       $('bubble').textContent = step.reveal;
-      setPip($('pip-session'), 'celebrating', 96);
+      setPip($('pip-session'), 'celebrating', 56);
       setTimeout(advance, 1500);
     } else {
       run.wrongs++;
@@ -641,12 +652,12 @@ function claimTap(step, c, btn) {
     if (run.wrongs === 0) run.caught = (run.caught || 0) + 1;
     $('claim-wrap').classList.add('caught');
     $('bubble').textContent = step.reveal;
-    setPip($('pip-session'), 'celebrating', 96);
+    setPip($('pip-session'), 'celebrating', 56);
     setTimeout(advance, 1500);
   } else if (label === 'Check it') {
     step._checked = true;
     $('bubble').textContent = step.hint;
-    setPip($('pip-session'), 'thinking', 96);
+    setPip($('pip-session'), 'thinking', 56);
     const chips = $('chips');
     chips.innerHTML = '';
     for (const nc of [{ t: "It's true", right: true }, { t: 'Still wrong', right: false }]) {
@@ -696,7 +707,7 @@ $('btn-orb').addEventListener('click', async () => {
     }
     recording = true; recStart = Date.now();
     $('btn-orb').classList.add('rec');
-    setPip($('pip-session'), 'listening', 96);
+    setPip($('pip-session'), 'listening', 56);
     $('dock-cap').textContent = 'Recording 0:00 — tap to stop';
     clearInterval(recTimer);
     recTimer = setInterval(() => {
@@ -707,7 +718,7 @@ $('btn-orb').addEventListener('click', async () => {
     recording = false;
     clearInterval(recTimer);
     $('btn-orb').classList.remove('rec');
-    setPip($('pip-session'), 'idle', 96);
+    setPip($('pip-session'), 'idle', 56);
     if (window.pilot && window.pilot.recordStop) {
       try { recData = await window.pilot.recordStop(); } catch { recData = null; }
       if (recData) { try { await new Audio(recData).play(); } catch { /* playback is a bonus */ } }
@@ -759,7 +770,7 @@ function startSprint(only) {
   if (sprint && sprint.timer) clearInterval(sprint.timer);
   sprint = { left: 60, score: 0, att: 0, streak: 0, best: 0, timer: null, only: !!only, cur: null };
   show('v-sprint');
-  setPip($('pip-sprint'), 'idle', 72);
+  setPip($('pip-sprint'), 'idle', 40);
   $('sprint-trail').innerHTML = '';
   nextFact();
   const C = 603.19;
@@ -801,10 +812,10 @@ function nextFact() {
       if (n === sprint.cur.ans) {
         sprint.score++; sprint.streak++; sprint.best = Math.max(sprint.best, sprint.streak);
         btn.classList.add('right'); dot.className = 'good';
-        setPip($('pip-sprint'), 'celebrating', 72);
+        setPip($('pip-sprint'), 'celebrating', 40);
       } else {
         sprint.streak = 0; btn.classList.add('wrong'); dot.className = 'retry';
-        setPip($('pip-sprint'), 'thinking', 72);
+        setPip($('pip-sprint'), 'thinking', 40);
       }
       if (sprint.att <= 15) $('sprint-trail').appendChild(dot);
       setTimeout(nextFact, 220);
@@ -879,7 +890,7 @@ function finishSession() {
     }
   }
   /* wrap screen */
-  setPip($('pip-wrap'), 'celebrating', 136);
+  setPip($('pip-wrap'), 'celebrating', 72);
   $('wrap-bubble').textContent = 'You finished every step yourself!';
   $('wrap-q').textContent = S.qTotal ? solo + ' / ' + S.qTotal : String(lastSummary.sprint);
   $('wrap-q').parentElement.querySelector('.blab').textContent = S.qTotal ? 'Questions' : 'Facts right';
@@ -1042,12 +1053,64 @@ function renderTonight() {
   }).join('');
   $('week-n').textContent = doneCount + ' of 7 nights';
 }
-function renderLatest() {
-  const s = store.get('history', []).find(e => e.kind === 'session');
-  $('latest-summary').hidden = !s;
-  if (s) $('latest-line').textContent = s.title + ' · ' + s.solo + '/' + s.total + ' solo · ' + s.mins + 'm';
-  if (s) $('btn-latest-open').onclick = () => { renderSummary(s); show('v-summary'); };
+function dashRow(name, done, total) {
+  const bar = total > 12
+    ? '<div class="pbar dash-bar"><i style="width:' + Math.round(100 * done / total) + '%"></i></div>'
+    : '<div class="segbar slim">' + segBar(done, total, done >= total ? 'done' : 'on') + '</div>';
+  return '<div class="dash-row"><div class="dash-row-top"><span class="dash-row-name" data-user-content>' + esc(name) + '</span>' +
+    '<span class="dash-row-n">' + done + '/' + total + '</span></div>' + bar + '</div>';
 }
+function renderSampleSummary() {
+  renderSummary({ t: Date.now(), kind: 'session', title: 'Fractions worksheet', skill: 'Fractions', src: 'Sample', mins: 9, solo: 2, total: 3, sprint: 0,
+    worked: 'Fractions worksheet \u2014 shading equal parts', stuck: 'Matching piece sizes on question 2. A nudge got it moving.',
+    clicked: 'Shading equal parts \u2014 after the nudge, it landed.', praise: 'You matched the sizes all by yourself tonight.' });
+  $('sum-title').textContent = 'Sample summary';
+}
+/* Parent home dashboard (DESIGN-v4 \u00a77.5): courses, learner model,
+   latest report, then intake. Every module renders its structure in
+   the fresh state too. */
+function renderParentDash() {
+  if (!$('dash-course-rows') || typeof COURSES === 'undefined') return;
+  const started = COURSES.filter(c => courseProg(c.id).done > 0).slice(0, 2);
+  const rows = [];
+  if (started.length) {
+    for (const c of started) rows.push(dashRow(c.title, courseProg(c.id).done, c.sessions.length));
+    if (started.length === 1) {
+      const rest = COURSES.filter(c => c !== started[0]);
+      rows.push(dashRow(rest.length + ' more courses', rest.reduce((a, c) => a + courseProg(c.id).done, 0), rest.reduce((a, c) => a + c.sessions.length, 0)));
+    }
+  } else {
+    rows.push(dashRow(COURSES[0].title, 0, COURSES[0].sessions.length));
+    const rest = COURSES.slice(1);
+    rows.push(dashRow(rest.length + ' more courses', 0, rest.reduce((a, c) => a + c.sessions.length, 0)));
+  }
+  $('dash-course-rows').innerHTML = rows.join('');
+  const m = getModel();
+  const statuses = Object.keys(m.skills).map(skillStatus);
+  $('dash-mastered').textContent = statuses.filter(s => s === 'mastered').length;
+  $('dash-stuck').textContent = statuses.filter(s => s === 'stuck').length;
+  const nu = nextUp();
+  $('dash-next').textContent = nu ? 1 : 0;
+  const stuck = topStuckSkill();
+  $('dash-cue').textContent = stuck && SKILL_NAMES[stuck] ? 'Stuck: ' + SKILL_NAMES[stuck]
+    : nu ? 'Next: ' + nu.course.sessions[nu.idx].title : 'All courses done';
+  const latest = store.get('history', [])[0];
+  const line = $('dash-report-line'), btn = $('dash-report-open');
+  if (latest && latest.kind === 'course') {
+    line.textContent = latest.title + ' \u00b7 Report ready';
+    btn.innerHTML = 'Read &#8250;';
+    btn.onclick = () => { renderReport(latest); show('v-report'); };
+  } else if (latest && latest.kind === 'session') {
+    line.textContent = latest.title + ' \u00b7 ' + latest.solo + '/' + latest.total + ' solo';
+    btn.innerHTML = 'Read &#8250;';
+    btn.onclick = () => { renderSummary(latest); show('v-summary'); };
+  } else {
+    line.textContent = 'Ready after lesson 1';
+    btn.innerHTML = 'Sample &#8250;';
+    btn.onclick = () => { renderSampleSummary(); show('v-summary'); };
+  }
+}
+function renderLatest() { renderParentDash(); }
 
 /* ================= photo ================= */
 function downscale(file) {
@@ -1361,15 +1424,143 @@ function setCourseProg(id, patch) {
   all[id] = { ...courseProg(id), ...patch };
   store.set('courses', all);
 }
-function motifSVG(id, px) {
-  const w = px || 52;
-  const inner = {
-    independence: '<rect width="52" height="52" rx="13" fill="#EFF6FF"/><rect x="10" y="30" width="9" height="12" rx="2" fill="#93C5FD"/><rect x="22" y="23" width="9" height="19" rx="2" fill="#60A5FA"/><rect x="34" y="16" width="9" height="26" rx="2" fill="#2563EB"/><circle cx="38" cy="11" r="5" fill="#F25C4D"/>',
-    ask: '<rect width="52" height="52" rx="13" fill="#FEF2F2"/><rect x="9" y="13" width="26" height="19" rx="8" fill="#FCA5A5"/><rect x="18" y="20" width="27" height="20" rx="9" fill="#2563EB"/><text x="31" y="36" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">?</text>',
-    robot: '<rect width="52" height="52" rx="13" fill="#FEF9C3"/><rect x="12" y="14" width="28" height="24" rx="7" fill="#fff" stroke="#1C1917" stroke-width="2.5"/><circle cx="21" cy="26" r="3.2" fill="#2563EB"/><path d="M 28 22 l 7 7 M 35 22 l -7 7" stroke="#F25C4D" stroke-width="2.8" stroke-linecap="round"/><path d="M 20 42 h 12" stroke="#1C1917" stroke-width="2.5" stroke-linecap="round"/>',
-    fractions: '<rect width="52" height="52" rx="13" fill="#F0FDF4"/><circle cx="26" cy="26" r="15" fill="#2563EB"/><path d="M 26 26 L 26 11 A 15 15 0 0 1 41 26 Z" fill="#F25C4D"/><path d="M 26 11 v 30 M 11 26 h 30" stroke="#F0FDF4" stroke-width="2"/>'
-  }[id] || '';
-  return '<svg viewBox="0 0 52 52" width="' + w + '" height="' + w + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + '</svg>';
+/* DESIGN-v4 §3: per-course cover scenes, one flat illustration system.
+   Scenes are drawn on a 358x126 canvas; containers crop with slice. */
+function coverScene(id) {
+  const ink = '#141926';
+  const scenes = {
+    independence:
+      '<rect width="358" height="126" fill="#FBEAD2"/>' +
+      '<path d="M0 86 Q90 42 180 68 T358 60 V126 H0 Z" fill="#F3D9B5"/>' +
+      '<polygon points="232,64 196,98 118,98 196,60" fill="#FFF9F0" opacity="0.5"/>' +
+      '<rect y="98" width="358" height="28" fill="#F0D6B3"/>' +
+      '<g stroke="' + ink + '" stroke-width="2" stroke-linejoin="round">' +
+      '<path d="M64 54 C80 48 96 48 110 54 V94 C96 88 80 88 64 94 Z" fill="#FFF9F0"/>' +
+      '<path d="M110 54 C124 48 140 48 156 54 V94 C140 88 124 88 110 94 Z" fill="#FFF9F0"/>' +
+      '<path d="M110 54 V94" fill="none"/></g>' +
+      '<path d="M72 65 H102 M72 75 H102" stroke="#2E5E4E" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M120 63 l4 5 l8 -10 M120 76 l4 5 l8 -10 M120 89 l4 5 l8 -10" stroke="#2E5E4E" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M292 98 C292 70 268 56 242 54" fill="none" stroke="#2E5E4E" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M226 52 h34 l-6 13 h-22 Z" fill="#2E5E4E"/>' +
+      '<ellipse cx="292" cy="100" rx="20" ry="4" fill="#2E5E4E"/>' +
+      '<rect x="282" y="90" width="46" height="10" rx="2" fill="#D96B4F" transform="rotate(-4 305 95)"/>' +
+      '<rect x="238" y="99" width="27" height="5" rx="2.5" fill="#E89B48" transform="rotate(18 251 101)"/>',
+    ask:
+      '<rect width="358" height="126" fill="#E4ECFA"/>' +
+      '<rect x="26" y="16" width="96" height="26" rx="13" fill="#D3E0F7"/>' +
+      '<rect x="222" y="10" width="112" height="30" rx="15" fill="#D3E0F7"/>' +
+      '<path d="M124 58 Q180 16 238 54" fill="none" stroke="#E26D5A" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 8"/>' +
+      '<rect y="98" width="358" height="28" fill="#CEDBF5"/>' +
+      '<rect x="84" y="86" width="52" height="13" fill="#1E2E5C"/>' +
+      '<rect x="78" y="28" width="64" height="60" rx="8" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
+      '<path d="M99 48 C99 38 121 38 121 48 C121 55 110 56 110 64" fill="none" stroke="#4F75D6" stroke-width="6" stroke-linecap="round"/><circle cx="110" cy="74" r="3.8" fill="#4F75D6"/>' +
+      '<g transform="rotate(3 268 68)">' +
+      '<rect x="226" y="36" width="86" height="64" rx="6" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
+      '<path d="M240 56 H282 M240 69 H268" stroke="#1E2E5C" stroke-width="2" stroke-linecap="round"/>' +
+      '<circle cx="288" cy="84" r="7" fill="none" stroke="#4F75D6" stroke-width="2"/></g>' +
+      '<rect x="292" y="90" width="21" height="6" rx="3" fill="#4F75D6" transform="rotate(24 302 93)"/>',
+    robot:
+      '<rect width="358" height="126" fill="#DFF3EC"/>' +
+      '<path d="M58 100 A92 92 0 0 1 242 100 Z" fill="#CFEBE1"/>' +
+      '<rect y="98" width="358" height="28" fill="#C6E6DA"/>' +
+      '<path d="M101 38 V26" stroke="#1B3A4B" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="101" cy="22" r="4.5" fill="#D95D39"/>' +
+      '<rect x="57" y="56" width="7" height="17" rx="3.5" fill="#1B3A4B"/>' +
+      '<rect x="138" y="56" width="7" height="17" rx="3.5" fill="#1B3A4B"/>' +
+      '<rect x="64" y="38" width="74" height="58" rx="14" fill="#2D8A74" stroke="' + ink + '" stroke-width="2"/>' +
+      '<circle cx="86" cy="62" r="6" fill="#FDFBF7"/><circle cx="116" cy="62" r="6" fill="#FDFBF7"/>' +
+      '<path d="M89 81 H113" stroke="#FDFBF7" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<g transform="rotate(-4 241 78)">' +
+      '<rect x="192" y="56" width="98" height="45" rx="4" fill="#FDFBF7" stroke="' + ink + '" stroke-width="2"/>' +
+      '<rect x="202" y="65" width="58" height="7" fill="#1B3A4B"/>' +
+      '<rect x="202" y="77" width="42" height="7" fill="#2D8A74"/>' +
+      '<rect x="202" y="89" width="50" height="7" fill="#1B3A4B"/>' +
+      '<ellipse cx="238" cy="80" rx="21" ry="13" fill="none" stroke="#D95D39" stroke-width="2.5"/></g>' +
+      '<circle cx="272" cy="88" r="15" fill="#FDFBF7" opacity="0.55" stroke="#1B3A4B" stroke-width="5"/>' +
+      '<rect x="282" y="97" width="23" height="7" rx="3.5" fill="#1B3A4B" transform="rotate(40 293 100)"/>',
+    fractions:
+      '<rect width="358" height="126" fill="#F7EED4"/>' +
+      '<path d="M34 100 A76 76 0 0 1 186 100 Z" fill="#F1E4C2"/>' +
+      '<rect y="98" width="358" height="28" fill="#EADCB8"/>' +
+      '<circle cx="104" cy="64" r="30" fill="#D99B26" stroke="' + ink + '" stroke-width="2"/>' +
+      '<path d="M104 34 V94 M74 64 H104" stroke="#F7EED4" stroke-width="2.5"/>' +
+      '<path d="M118 64 L118 36 A28 28 0 0 1 146 64 Z" fill="#C95B48" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+      '<rect x="196" y="80" width="128" height="15" fill="#52366E"/>' +
+      '<rect x="196" y="61" width="64" height="15" fill="#D99B26"/>' +
+      '<rect x="196" y="42" width="32" height="15" fill="#FFFDF8" stroke="' + ink + '" stroke-width="1.5"/>' +
+      '<g><rect x="28" y="105" width="112" height="11" fill="#FFFDF8" stroke="' + ink + '" stroke-width="1.5"/>' +
+      '<path d="M40 105 v5 M52 105 v5 M64 105 v5 M76 105 v5 M88 105 v5 M100 105 v5 M112 105 v5 M124 105 v5" stroke="' + ink + '" stroke-width="1.5"/></g>'
+  };
+  return scenes[id] || '';
+}
+function coverSVG(id) {
+  return '<svg viewBox="0 0 358 126" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + coverScene(id) + '</svg>';
+}
+function coverThumb(id) {
+  return '<svg viewBox="0 0 358 126" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + coverScene(id) + '</svg>';
+}
+function motifSVG(id, px) { return coverThumb(id); }
+const COURSE_DOT = { independence: '#2E5E4E', ask: '#1E2E5C', robot: '#1B3A4B', fractions: '#52366E' };
+const COURSE_EYEBROW = { Starter: 'Starter', AI: 'AI skills', Maths: 'Maths' };
+function segBar(done, total, cls) {
+  let s = '';
+  for (let i = 0; i < total; i++) s += '<i class="' + (i < done ? (cls || 'on') : '') + '"></i>';
+  return s;
+}
+function courseSkillCounts(c) {
+  const skills = [...new Set(c.sessions.flatMap(s => s.steps.map(st => st.skill)))].filter(Boolean);
+  return {
+    mastered: skills.filter(id => skillStatus(id) === 'mastered').length,
+    stuck: skills.filter(id => skillStatus(id) === 'stuck').length
+  };
+}
+/* One base course card (DESIGN-v4 §4): eyebrow, cover, title, meta, progress. */
+function courseCard(c, opts) {
+  opts = opts || {};
+  const p = courseProg(c.id);
+  const locked = courseLocked(c);
+  const done = p.done >= c.sessions.length;
+  const total = c.sessions.length;
+  const b = document.createElement('button');
+  b.className = 'ccard' + (locked ? ' locked' : '') + (opts.parent ? ' pcourse-card' : '');
+  b.id = (opts.parent ? 'pcourse-' : 'course-') + c.id;
+  const pill = done ? '<span class="state-pill done">Done</span>'
+    : locked ? '<span class="state-pill pro">Pro</span>'
+    : p.done ? '<span class="state-pill active">Active</span>'
+    : c.id === 'independence' ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
+  const cue = done ? (opts.parent ? 'Report &#8250;' : 'Review &#8250;') : locked ? 'Preview &#8250;' : p.done ? 'Resume &#8250;' : 'Start &#8250;';
+  let meta = total + ' sessions';
+  if (opts.parent) {
+    const sc = courseSkillCounts(c);
+    if (sc.mastered) meta += ' &middot; ' + sc.mastered + ' mastered';
+    if (sc.stuck) meta += ' &middot; ' + sc.stuck + ' stuck';
+  }
+  b.innerHTML =
+    '<span class="ccard-eyebrow"><span class="cdot" style="background:' + (COURSE_DOT[c.id] || '#555B6E') + '"></span>' +
+    '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>' + pill + '</span>' +
+    '<span class="ccover">' + coverSVG(c.id) + '</span>' +
+    '<span class="cbody"><span class="ctitle" data-user-content>' + esc(c.title) + '</span>' +
+    '<span class="cmeta2" data-user-content>' + meta + '</span>' +
+    '<span class="cfoot"><span class="segbar">' + segBar(p.done, total, done ? 'done' : 'on') + '</span>' +
+    '<span class="ccount2">' + p.done + '/' + total + '</span>' +
+    '<span class="ccue' + (locked ? ' muted' : '') + '">' + cue + '</span></span></span>';
+  b.addEventListener('click', () => {
+    if (opts.parent && done) {
+      const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === c.id) || buildCourseReport(c);
+      renderReport(rep); show('v-report');
+    } else if (locked) {
+      pendingAction = opts.parent ? () => { renderPCourses(); show('v-pcourses'); } : () => openCourse(c.id);
+      show('v-paywall');
+    } else openCourse(c.id);
+  });
+  return b;
+}
+function renderFirst() {
+  const slot = $('first-course');
+  if (!slot || typeof COURSES === 'undefined') return;
+  slot.innerHTML = '';
+  slot.appendChild(courseCard(COURSES[0], {}));
+  $('teaser-thumbs').innerHTML = COURSES.slice(1).map(c => '<span class="teaser-thumb">' + coverThumb(c.id) + '</span>').join('');
 }
 function trophySVG(px) {
   return '<svg viewBox="0 0 48 48" width="' + px + '" height="' + px + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 6 h20 v9 a10 10 0 0 1 -20 0 Z" fill="#fff"/><path d="M14 10 H7 a7 7 0 0 0 8 7 M34 10 h7 a7 7 0 0 1 -8 7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="21.5" y="24" width="5" height="7" fill="#fff"/><rect x="15" y="31" width="18" height="4.5" rx="2" fill="#fff"/><rect x="12" y="38" width="24" height="4" rx="2" fill="#fff"/></svg>';
@@ -1420,39 +1611,24 @@ function nextUp() {
 function renderChildHome() {
   $('child-bubble').textContent = recallLine();
   const nu = nextUp();
-  const hasHistory = getModel().sessions > 0 || Object.keys(getModel().skills).length > 0;
-  $('nextup').hidden = !nu || !hasHistory;
+  const m = getModel();
+  const hasHistory = m.sessions > 0 || Object.keys(m.skills).length > 0;
   if (nu) {
-    $('nextup-title').textContent = nu.course.sessions[nu.idx].title + ' · ' + nu.course.short;
-    $('nextup-dot').className = 'nu-dot' + (nu.stuck ? ' stuck' : '');
+    const p = courseProg(nu.course.id);
+    $('nextup-eyebrow').textContent = hasHistory ? 'Continue' : 'Next up';
+    $('nextup-count').textContent = p.done + '/' + nu.course.sessions.length;
+    $('nextup-thumb').innerHTML = coverThumb(nu.course.id);
+    $('nextup-course').textContent = nu.course.title;
+    $('nextup-title').innerHTML = 'Lesson ' + (nu.idx + 1) + ' &middot; ' + esc(nu.course.sessions[nu.idx].title);
+    $('nextup-segs').innerHTML = segBar(p.done, nu.course.sessions.length, p.done >= nu.course.sessions.length ? 'done' : 'on');
+    $('nextup-cta').textContent = hasHistory ? 'Continue' : 'Start';
     $('nextup').onclick = () => openCourse(nu.course.id, nu.idx);
   }
   $('btn-unlock').hidden = !!store.get('pro', '');
-  $('course-cards').innerHTML = '';
-  for (const c of COURSES) {
-    const p = courseProg(c.id);
-    const locked = courseLocked(c);
-    const done = p.done >= c.sessions.length;
-    const b = document.createElement('button');
-    b.className = 'ccard' + (locked ? ' locked' : '');
-    b.id = 'course-' + c.id;
-    const pct = Math.round(100 * p.done / c.sessions.length);
-    const lab = done ? '<span class="cprog-lab">Done</span>'
-      : locked ? '<span class="clock">Unlock</span>'
-      : p.done ? '<span class="cprog-lab">' + p.done + '/' + c.sessions.length + '</span>'
-      : c.id === 'independence' ? '<span class="cprog-lab free">Session 1 free</span>' : '';
-    b.innerHTML = '<span class="motif">' + motifSVG(c.id) + '</span>' +
-      '<span class="cmid"><span class="cmeta"><span class="ctag ' + (c.tag === 'AI' ? 'ai' : c.tag === 'Maths' ? 'maths' : '') + '">' + c.tag + '</span>' +
-      '<span class="ccount2">' + c.sessions.length + ' sessions</span></span>' +
-      '<span class="ctitle">' + esc(c.title) + '</span>' +
-      '<span class="cprog"><span class="cbar"><i class="' + (done ? 'done' : '') + '" style="width:' + pct + '%"></i></span>' + lab + '</span></span>' +
-      (done ? '<span class="trophy-ic">&#9733;</span>' : '<span class="chev" style="color:var(--muted);font-size:20px">&#8250;</span>');
-    b.addEventListener('click', () => {
-      if (locked) { pendingAction = () => openCourse(c.id); show('v-paywall'); return; }
-      openCourse(c.id);
-    });
-    $('course-cards').appendChild(b);
-  }
+  const wrap = $('course-cards');
+  wrap.innerHTML = '';
+  for (const c of COURSES) wrap.appendChild(courseCard(c, {}));
+  renderFirst();
 }
 /* ---- path view ---- */
 let pathCourse = null, pathSel = 0;
@@ -1463,57 +1639,57 @@ function openCourse(id, selIdx) {
   renderPath();
   show('v-course');
   requestAnimationFrame(() => {
-    const cur = document.querySelector('#path-nodes .pnode.current, #path-nodes .pnode.stuckn');
+    const cur = document.querySelector('#path-nodes .srow.current, #path-nodes .srow.stuckn');
     if (cur) cur.scrollIntoView({ block: 'center' });
   });
 }
 function renderPath() {
   const c = pathCourse, p = courseProg(c.id);
+  $('course-cover').innerHTML = coverSVG(c.id);
+  $('course-eyebrow').textContent = (COURSE_EYEBROW[c.tag] || c.tag) + ' \u00B7 ' + c.sessions.length + ' sessions';
   $('course-title').textContent = c.title;
-  $('course-count').textContent = p.done + '/' + c.sessions.length;
+  $('course-count').textContent = p.done + '/' + c.sessions.length + ' done';
   $('course-pbar').style.width = Math.round(100 * p.done / c.sessions.length) + '%';
-  const offsets = [0, -52, -30, 44, 52, 0];
+  $('course-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill skillpill" data-user-content>' + esc(s) + '</span>').join('');
+  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : 'Session 1 free';
+  setPip($('pip-course'), 'idle', 28);
   const wrap = $('path-nodes');
   wrap.innerHTML = '';
+  const lockGlyph = '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><path d="M7 10 V8 a5 5 0 0 1 10 0 v2 M5 10 h14 v10 H5 Z" fill="none" stroke="#555B6E" stroke-width="2.4"/></svg>';
   c.sessions.forEach((s, i) => {
-    const row = document.createElement('div');
-    row.className = 'pnode-row';
-    const off = offsets[i % offsets.length];
+    const row = document.createElement('button');
     const state = p.sessState[i];
-    let cls, glyph;
-    if (i < p.done) { cls = state === 'solo' ? 'done' : 'help'; glyph = '&#10003;'; }
-    else if (i === p.done) {
+    let cls, glyph, badge = '';
+    if (i < p.done) {
+      cls = state === 'solo' ? 'done' : 'help'; glyph = '&#10003;';
+      badge = '<span class="sbadge done">Done</span>';
+    } else if (i === p.done) {
       const stuckHere = topStuckSkill() && s.steps.some(st => st.skill === topStuckSkill());
-      cls = stuckHere ? 'stuckn' : 'current'; glyph = stuckHere ? '&#8635;' : '&#9654;';
-      row.classList.add('cur');
-    } else { cls = 'locked'; glyph = sessionLocked(c, i) || i > p.done ? '&#128274;' : String(i + 1); }
-    const isCur = i === p.done && p.done < c.sessions.length;
-    row.innerHTML = '<div style="flex:1"></div>' +
-      '<div style="position:relative;flex:0 0 auto;transform:translateX(' + off + 'px)">' +
-      '<button class="pnode ' + cls + '" data-i="' + i + '" aria-label="Session ' + (i + 1) + '">' + glyph + '</button>' +
-      '<span class="pnode-lab" style="left:50%">' + esc(s.title) + '</span></div>' +
-      '<div style="flex:1;display:flex;' + (off <= 0 ? 'justify-content:flex-end;padding-right:6px' : 'justify-content:flex-start;padding-left:6px') + '">' +
-      (isCur ? '<span class="pip-pocket"><span class="pip-small" data-pocket></span><span class="bubble">Ready for #' + (i + 1) + '?</span></span>' : '') +
-      '</div>';
+      cls = stuckHere ? 'stuckn' : 'current'; glyph = String(i + 1);
+      badge = sessionLocked(c, i) ? '<span class="sbadge pro">Pro</span>'
+        : '<span class="sbadge next">' + (stuckHere ? 'Again' : 'Next') + '</span>';
+      if (i === 0 && p.done === 0 && !sessionLocked(c, i)) badge = '<span class="sbadge free">Free</span>';
+    } else if (sessionLocked(c, i)) {
+      cls = 'locked'; glyph = lockGlyph; badge = '<span class="sbadge pro">Pro</span>';
+    } else { cls = 'upcoming'; glyph = String(i + 1); }
+    row.className = 'srow ' + cls + (i === pathSel ? ' sel' : '');
+    row.dataset.i = i;
+    row.setAttribute('aria-label', 'Session ' + (i + 1));
+    row.innerHTML = '<span class="snode">' + glyph + '</span><span class="stitle" data-user-content>' + esc(s.title) + '</span>' + badge;
+    row.addEventListener('click', () => { pathSel = i; renderPath(); });
     wrap.appendChild(row);
   });
-  /* trophy node */
-  const trow = document.createElement('div');
-  trow.className = 'pnode-row';
   const complete = p.done >= c.sessions.length;
-  trow.innerHTML = '<div style="flex:1"></div>' +
-    '<div style="position:relative;flex:0 0 auto"><button class="trophy-node ' + (complete ? 'gold' : '') + '" id="path-trophy" aria-label="Course trophy">' + trophySVG(34) + '</button>' +
-    '<span class="pnode-lab" style="left:50%">' + (complete ? 'View trophy' : 'Course trophy') + '</span></div><div style="flex:1"></div>';
-  wrap.appendChild(trow);
-  for (const pk of wrap.querySelectorAll('[data-pocket]')) setPip(pk, complete ? 'celebrating' : 'idle', 52);
-  for (const n of wrap.querySelectorAll('.pnode')) {
-    n.addEventListener('click', () => { pathSel = +n.dataset.i; renderLaunch(); });
-  }
-  const tr = $('path-trophy');
-  if (tr) tr.addEventListener('click', () => {
+  const trow = document.createElement('button');
+  trow.className = 'srow trophy-row' + (complete ? ' gold' : '');
+  trow.id = 'path-trophy';
+  trow.setAttribute('aria-label', 'Course trophy');
+  trow.innerHTML = '<span class="snode trophy">' + trophySVG(18) + '</span><span class="stitle">' + (complete ? 'View trophy' : 'Course trophy') + '</span>' + (complete ? '<span class="sbadge done">Done</span>' : '');
+  trow.addEventListener('click', () => {
     if (complete) { const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === c.id); if (rep) { renderComplete(c, rep); show('v-complete'); } }
     else status('Finish every session first.');
   });
+  wrap.appendChild(trow);
   renderLaunch();
 }
 function renderLaunch() {
@@ -1551,7 +1727,7 @@ function buildCourseReport(c) {
 }
 function renderComplete(c, rep) {
   lastCourseReport = rep;
-  setPip($('pip-complete'), 'celebrating', 84);
+  setPip($('pip-complete'), 'celebrating', 72);
   $('comp-trophy').innerHTML = trophySVG(40);
   $('comp-course').textContent = c.title;
   $('comp-sessions').textContent = c.sessions.length;
@@ -1590,40 +1766,42 @@ function renderReport(rep) {
   };
 }
 function renderPCourses() {
+  const total = COURSES.reduce((a, c) => a + c.sessions.length, 0);
+  const doneTotal = COURSES.reduce((a, c) => a + courseProg(c.id).done, 0);
+  const masteredTotal = Object.keys(getModel().skills).filter(id => skillStatus(id) === 'mastered').length;
+  $('pcourses-total').textContent = doneTotal + '/' + total + ' sessions' + (masteredTotal ? ' \u00B7 ' + masteredTotal + ' mastered' : '');
+  const pro = !!store.get('pro', '');
+  const ub = $('btn-unlock-all');
+  ub.textContent = pro ? 'Latest report' : 'Unlock all';
+  ub.onclick = () => {
+    if (!pro) { pendingAction = () => { renderPCourses(); show('v-pcourses'); }; show('v-paywall'); return; }
+    const rep = store.get('history', []).find(e => e.kind === 'course');
+    if (rep) { renderReport(rep); show('v-report'); }
+    else status('No course finished yet.');
+  };
   const list = $('pcourse-list');
   list.innerHTML = '';
-  for (const c of COURSES) {
-    const p = courseProg(c.id);
-    const locked = courseLocked(c);
-    const done = p.done >= c.sessions.length;
-    const b = document.createElement('button');
-    b.className = 'pcourse-card';
-    b.id = 'pcourse-' + c.id;
-    b.innerHTML = '<span class="motif">' + motifSVG(c.id, 42) + '</span>' +
-      '<span class="cmid"><span class="ctitle" style="font-size:17px">' + esc(c.title) + '</span>' +
-      '<span class="cprog"><span class="cbar"><i class="' + (done ? 'done' : '') + '" style="width:' + Math.round(100 * p.done / c.sessions.length) + '%"></i></span>' +
-      '<span class="cprog-lab">' + p.done + ' of ' + c.sessions.length + ' sessions</span></span></span>' +
-      (done ? '<span class="pstatus rep">Report</span>' : locked ? '<span class="pstatus lock">Locked</span>' : '<span class="pstatus act">Active</span>');
-    b.addEventListener('click', () => {
-      if (done) {
-        const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === c.id) || buildCourseReport(c);
-        renderReport(rep); show('v-report');
-      } else if (locked) { pendingAction = () => { renderPCourses(); show('v-pcourses'); }; show('v-paywall'); }
-      else openCourse(c.id);
-    });
-    list.appendChild(b);
-  }
+  for (const c of COURSES) list.appendChild(courseCard(c, { parent: true }));
 }
 function renderPaywallGrid() {
   $('pw-grid').innerHTML = COURSES.map(c =>
-    '<div class="pw-cell"><span class="motif">' + motifSVG(c.id, 30) + '</span><p>' + esc(c.title) + '</p></div>').join('');
+    '<div class="pw-cell">' + coverThumb(c.id) + '</div>').join('');
 }
-
 /* ================= wiring ================= */
-setPip($('pip-first'), 'idle', 20);
-setPip($('pip-hero'), 'idle', 136);
-setPip($('pip-child'), 'idle', 108);
-setPip($('pip-paywall'), 'idle', 72);
+setPip($('pip-hero'), 'idle', 64);
+setPip($('pip-child'), 'idle', 56);
+renderFirst();
+$('btn-first-parent').addEventListener('click', () => { renderParentDash(); show('v-parent'); });
+const goCourses = () => { show('v-child'); requestAnimationFrame(() => { const el = $('courses'); if (el) el.scrollIntoView({ block: 'start' }); }); };
+$('btn-all-courses').addEventListener('click', goCourses);
+$('btn-teaser').addEventListener('click', goCourses);
+$('dash-courses-all').addEventListener('click', () => show('v-pcourses'));
+$('dash-history-go').addEventListener('click', () => { renderTonight(); show('v-tonight'); });
+$('dash-skills-go').addEventListener('click', () => {
+  const s = store.get('history', []).find(e => e.kind === 'session');
+  if (s) { renderSummary(s); show('v-summary'); }
+  else { renderSampleSummary(); show('v-summary'); }
+});
 $('btn-sit').addEventListener('click', () => show('v-child'));
 $('btn-brief-go').addEventListener('click', () => { renderLatest(); show('v-parent'); });
 $('btn-history-go').addEventListener('click', () => { renderTonight(); show('v-tonight'); });
