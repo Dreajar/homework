@@ -2390,6 +2390,13 @@ const COVER_ART = {
   real: 'art/cover-real.webp',
   team: 'art/cover-team.webp'
 };
+/* v11 row-thumb framing (vision-audit fix): each cover is a wide
+   scene; the square row crop is positioned per course so every
+   character is either whole in the crop or fully out of it —
+   never sliced by the frame edge. Values are object-position x,
+   measured off the cover compositions. Detail heroes keep the
+   full scene (coverSVG itself is untouched). */
+const COVER_POS = { meet: '2%', boss: '10%', brain: '55%', check: '82%', real: '2%', team: '45%' };
 function coverSVG(id) {
   return '<img class="cover-img" src="' + (COVER_ART[id] || '') + '" alt="" aria-hidden="true" draggable="false">';
 }
@@ -2432,7 +2439,7 @@ function courseCard(c, opts) {
   const done = p.done >= c.sessions.length;
   const total = c.sessions.length;
   const b = document.createElement('button');
-  b.className = 'ccard cc-' + courseTrack(c) + (locked ? ' locked' : '') + (opts.parent ? ' pcourse-card' : '') + (opts.mini ? ' mini' : '');
+  b.className = 'ccard cc-' + courseTrack(c) + (locked ? ' locked' : '') + (opts.parent ? ' pcourse-card' : '') + (opts.mini ? ' mini' : '') + (opts.compact ? ' crow' : '');
   b.id = (opts.parent ? 'pcourse-' : 'course-') + c.id;
   const pill = done ? '<span class="state-pill done">Done</span>'
     : locked ? '<span class="state-pill pro">Pro</span>'
@@ -2445,14 +2452,25 @@ function courseCard(c, opts) {
     if (sc.mastered) meta += ' &middot; ' + sc.mastered + ' mastered';
     if (sc.stuck) meta += ' &middot; ' + sc.stuck + ' stuck';
   }
-  b.innerHTML =
+  if (opts.compact) {
+    /* v11 compact row (DESIGN-v11): the Mobbin-corpus catalogue
+       anatomy — square cover thumb left, title + one meta line +
+       compressed pips right, trailing lock glyph on Pro rows.
+       No eyebrow strip, no pill, no cue: the spine medallion and
+       the lock carry the state. */
+    b.innerHTML =
+      '<span class="crow-thumb" style="--cpos:' + (COVER_POS[c.id] || '50%') + '">' + coverSVG(c.id) + '</span>' +
+      '<span class="cbody"><span class="crow-top"><span class="ctitle" data-user-content>' + esc(c.title) + '</span></span>' +
+      '<span class="cmeta2" data-user-content>' + meta + '</span>' +
+      '<span class="cfoot"><span class="segbar slim">' + segBar(p.done, total, done ? 'done' : 'on') + '</span></span></span>';
+  } else b.innerHTML =
     '<span class="ccard-eyebrow"><span class="cdot" style="background:' + (COURSE_DOT[c.id] || '#555B6E') + '"></span>' +
-    (opts.compact || opts.parent ? '' : '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>') + (opts.compact ? '' : pill) + '</span>' +
+    (opts.parent ? '' : '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>') + pill + '</span>' +
     '<span class="ccover">' + coverSVG(c.id) + '</span>' +
     '<span class="cbody"><span class="ctitle" data-user-content>' + esc(c.title) + '</span>' +
     '<span class="cmeta2" data-user-content>' + meta + '</span>' +
     '<span class="cfoot"><span class="segbar">' + segBar(p.done, total, done ? 'done' : 'on') + '</span>' +
-    (opts.compact ? '' : '<span class="ccount2">' + p.done + '/' + total + '</span>') +
+    '<span class="ccount2">' + p.done + '/' + total + '</span>' +
     (opts.noCue ? '' : '<span class="ccue' + (locked ? ' muted' : '') + '">' + cue + '</span>') + '</span></span>';
   b.addEventListener('click', () => {
     if (opts.parent && done) {
@@ -2475,18 +2493,18 @@ function pathNodesHTML() {
     (i < doneN ? '&#10003;' : locked ? lockGlyph(12) : (i === current ? (i + 1) : '')) + '</span>';
   }).join('<span class="plink"></span>');
 }
-function pathBannerHTML() {
-  const doneN = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
-  return '<div class="pb-top"><span class="sticker sticker-volt">AI Path</span>' +
-    '<span class="pb-count">' + doneN + '/' + aiCourses().length + '</span></div>' +
-    '<div class="path-nodes">' + pathNodesHTML() + '</div>';
-}
 function catalogueEl(opts) {
   const frag = document.createElement('div');
-  const banner = document.createElement('div');
-  banner.className = 'path-banner';
-  banner.innerHTML = pathBannerHTML();
-  frag.appendChild(banner);
+  /* v11 (DESIGN-v11): no standalone progress band — 0 of 15
+     corpus apps duplicate list progress above the list. Overall
+     progress folds into this one slim header row; per-course
+     state lives on the spine medallions and rows. */
+  const head = document.createElement('div');
+  head.className = 'path-head';
+  const doneN = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  head.innerHTML = '<span class="ph-lab">AI Path</span>' +
+    '<span class="ph-count">' + doneN + '/' + aiCourses().length + '</span>';
+  frag.appendChild(head);
   const spine = document.createElement('div');
   spine.className = 'path-spine';
   const ai = aiCourses();
@@ -2508,9 +2526,9 @@ function catalogueEl(opts) {
   return frag;
 }
 function renderFirst() {
-  /* DESIGN-v7: the first screen IS the catalogue — AI-Native Path
-     banner + connected spine, School shelf below. Compact cards
-     (no tag/pill chrome) hold the 35-word gate. */
+  /* DESIGN-v7/v11: the first screen IS the catalogue — slim AI
+     Path header + connected spine of compact rows (no tag/pill
+     chrome) holds the 35-word gate. */
   const slot = $('first-courses');
   if (!slot || typeof COURSES === 'undefined') return;
   slot.innerHTML = '';
