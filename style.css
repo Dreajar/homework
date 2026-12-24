@@ -40,17 +40,17 @@ h1,p{margin:0;}
 /* ---------- shared chrome ---------- */
 .app-header{
   display:flex; align-items:center; justify-content:space-between; gap:10px;
-  height:56px; margin:-6px -16px 0; padding:0 16px;
+  height:62px; margin:-6px -16px 0; padding:0 16px;
   border-bottom:var(--border-heavy); background:var(--canvas);
 }
 .view.first .app-header{margin:0;}
 .wordmark{font-family:var(--font-display); font-size:22px; font-weight:700; letter-spacing:-.01em;}
 .role-switch{
-  display:grid; grid-template-columns:1fr 1fr; width:140px; height:36px;
+  display:grid; grid-template-columns:1fr 1fr; width:140px;
   padding:3px; background:#fff; border:var(--border-ink); border-radius:999px; box-shadow:2px 2px 0 var(--ink);
 }
 .role-switch span,.role-switch button{
-  display:flex; align-items:center; justify-content:center;
+  display:flex; align-items:center; justify-content:center; height:44px;
   font-size:13px; font-weight:700; color:var(--ink-muted);
   border:none; background:transparent; border-radius:999px; padding:0;
 }
@@ -153,32 +153,25 @@ h1,p{margin:0;}
 .view.first{padding:0; max-width:560px; display:flex; flex-direction:column; min-height:calc(100dvh - 80px);}
 .first-body{padding:14px 16px 24px; display:flex; flex-direction:column; flex:1;}
 .tonight-card{
-  padding:16px; background:var(--ai-midnight); color:#fff;
+  padding:14px 16px; background:var(--ai-midnight); color:#fff;
   border:var(--border-heavy); border-radius:26px; box-shadow:var(--shadow-xl);
   background-image:radial-gradient(rgba(198,249,50,.16) 1.5px, transparent 1.5px); background-size:18px 18px;
 }
-.tonight-top{display:flex; align-items:center; gap:12px;}
+.tonight-top{display:flex; align-items:center; gap:14px;}
 .pip-hero{flex:0 0 auto; display:flex;}
-.tonight-mid{flex:1; min-width:0;}
-.tonight-card .eyebrow{color:var(--ai-volt);}
-.tonight-title{font-family:var(--font-display); font-size:21px; font-weight:700; letter-spacing:-.01em; margin-top:3px; color:#fff;}
-.worksheet-mini{
-  display:flex; align-items:center; gap:7px; margin-top:8px;
-  background:var(--ai-indigo); border:2px solid var(--ai-lilac-border); border-radius:10px; padding:6px 10px;
-  font-size:12px; font-weight:600; color:var(--ink-inverse-soft); width:max-content; max-width:100%;
-}
-.ws-ic{width:13px; height:16px; border:1.5px solid var(--ai-lilac-border); border-radius:2px; display:block; position:relative; flex:0 0 auto;}
-.ws-ic::after{content:""; position:absolute; left:2px; right:2px; top:4px; height:1.5px; background:var(--ai-lilac-border); box-shadow:0 3.5px 0 var(--ai-lilac-border), 0 7px 0 var(--ai-lilac-border);}
-.tonight-card .cta{margin:14px 0 0; background:var(--ai-volt); color:var(--ink); box-shadow:0 5px 0 #0F0828, inset 0 -4px 0 var(--ai-volt-lip);}
+.tonight-mid{flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start;}
+.tonight-title{font-family:var(--font-display); font-size:19px; font-weight:700; letter-spacing:-.01em; color:#fff; white-space:nowrap;}
+.tonight-card .cta{margin:8px 0 0; width:auto; height:48px; font-size:16px; padding:0 20px; background:var(--ai-volt); color:var(--ink); box-shadow:0 5px 0 #0F0828, inset 0 -4px 0 var(--ai-volt-lip);}
 .tonight-card .cta:active{box-shadow:0 1px 0 #0F0828, inset 0 -1px 0 var(--ai-volt-lip);}
-.parent-strip{padding:10px 14px 12px; margin-top:14px;}
-.parent-strip .parent-links{display:grid; grid-template-columns:1fr 2px 1fr; align-items:center; height:34px;}
+.parent-strip{padding:6px 14px; margin-top:14px;}
+.parent-strip .parent-links{display:grid; grid-template-columns:1fr 2px 1fr; align-items:stretch; height:48px;}
 .parent-links button{
   background:none; border:none; font-size:14px; font-weight:700; color:var(--ink);
-  text-align:left; padding:6px 0; white-space:nowrap;
+  display:flex; align-items:center;
+  text-align:left; padding:0; white-space:nowrap;
 }
 .parent-links button:last-child{padding-left:14px; text-align:left;}
-.parent-links .vrule{height:20px;}
+.parent-links .vrule{height:24px; align-self:center;}
 
 /* ---------- AI path catalogue ---------- */
 .path-head{
@@ -253,8 +246,9 @@ h1,p{margin:0;}
 .crow-top{display:flex; align-items:center; gap:8px;}
 .crow-top .ctitle{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .ccard.crow .cmeta2{margin-top:3px;}
-.ccard.crow .cfoot{margin-top:9px;}
-.ccard.crow .segbar{flex:0 0 132px;}
+.crow-bar{display:block; height:4px; border-radius:999px; background:var(--ai-lilac-tint); overflow:hidden; margin-top:9px;}
+.crow-bar i{display:block; height:100%; background:var(--ai-violet); border-radius:999px;}
+.crow-bar.done i{background:var(--state-correct);}
 
 /* ---------- child home ---------- */
 .recall-row{display:flex; align-items:center; gap:12px; margin-top:12px; padding:0 2px;}

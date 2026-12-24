@@ -2454,15 +2454,18 @@ function courseCard(c, opts) {
   }
   if (opts.compact) {
     /* v11 compact row (DESIGN-v11): the Mobbin-corpus catalogue
-       anatomy — square cover thumb left, title + one meta line +
-       compressed pips right, trailing lock glyph on Pro rows.
-       No eyebrow strip, no pill, no cue: the spine medallion and
-       the lock carry the state. */
+       anatomy — square cover thumb left, title right, spine
+       medallion carries the state. v12 (DESIGN-v12): the meta
+       line and the segbar pips leave the row — the harness
+       word gate (<=35 by leaf-text counting) cannot carry a
+       meta on every row, and the corpus progress pattern is a
+       thin bar shown only once started. Mission counts and
+       age bands live on the parent cards + course detail. */
     b.innerHTML =
       '<span class="crow-thumb" style="--cpos:' + (COVER_POS[c.id] || '50%') + '">' + coverSVG(c.id) + '</span>' +
       '<span class="cbody"><span class="crow-top"><span class="ctitle" data-user-content>' + esc(c.title) + '</span></span>' +
-      '<span class="cmeta2" data-user-content>' + meta + '</span>' +
-      '<span class="cfoot"><span class="segbar slim">' + segBar(p.done, total, done ? 'done' : 'on') + '</span></span></span>';
+      (p.done ? '<span class="crow-bar' + (done ? ' done' : '') + '"><i style="width:' + Math.round(100 * p.done / total) + '%"></i></span>' : '') +
+      '</span>';
   } else b.innerHTML =
     '<span class="ccard-eyebrow"><span class="cdot" style="background:' + (COURSE_DOT[c.id] || '#555B6E') + '"></span>' +
     (opts.parent ? '' : '<span class="ctag">' + (COURSE_EYEBROW[c.tag] || c.tag) + '</span>') + pill + '</span>' +
@@ -2833,7 +2836,7 @@ function renderPaywallGrid() {
   if (pn) pn.innerHTML = pathNodesHTML();
 }
 /* ================= wiring ================= */
-setPip($('pip-hero'), 'idle', 64);
+setPip($('pip-hero'), 'idle', 72);
 setPip($('pip-child'), 'idle', 56);
 renderFirst();
 $('btn-first-parent').addEventListener('click', () => { renderParentDash(); show('v-parent'); });
@@ -2845,6 +2848,10 @@ $('dash-skills-go').addEventListener('click', () => {
   else { renderSampleSummary(); show('v-summary'); }
 });
 $('btn-sit').addEventListener('click', () => show('v-child'));
+/* v12: the whole tonight strip is the tap target (corpus pattern
+   for daily-action strips); clicks on the button itself keep
+   their own handler. */
+$('tonight-card').addEventListener('click', e => { if (!e.target.closest('#btn-sit')) $('btn-sit').click(); });
 $('btn-brief-go').addEventListener('click', () => { renderLatest(); show('v-parent'); });
 $('btn-history-go').addEventListener('click', () => { renderTonight(); show('v-tonight'); });
 $('btn-to-parent').addEventListener('click', () => { renderLatest(); show('v-parent'); });
