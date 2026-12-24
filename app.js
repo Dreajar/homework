@@ -1405,8 +1405,9 @@ function renderSampleSummary() {
 function renderParentDash() {
   if (!$('dash-course-rows') || typeof COURSES === 'undefined') return;
   const grp = list => list.reduce((a, c) => [a[0] + courseProg(c.id).done, a[1] + c.sessions.length], [0, 0]);
-  const [ad, at] = grp(aiCourses());
-  $('dash-course-rows').innerHTML = [dashRow('AI Path', ad, at), dashRow('Showcase', store.get('showcase', []).length, 36)].join('');
+  const [fd, ft] = grp(freeCourses());
+  const [pd, pt] = grp(proCourses());
+  $('dash-course-rows').innerHTML = [dashRow('Free courses', fd, ft), dashRow('Pro courses', pd, pt), dashRow('Showcase', store.get('showcase', []).length, 36)].join('');
   const aiDoneCourses = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
   if ($('dash-path-count')) {
     $('dash-path').classList.toggle('done', aiDoneCourses === aiCourses().length);
@@ -2397,7 +2398,14 @@ function motifSVG(id, px) { return coverThumb(id); }
 const COURSE_DOT = { meet: '#4F46C8', boss: '#0F7A3E', brain: '#B85C00', check: '#C72A52', real: '#0E7C86', team: '#7A3FA0' };
 const COURSE_EYEBROW = { AI: 'AI skills' };
 const AI_PATH = ['meet', 'boss', 'brain', 'check', 'real', 'team'];
-const FREE_FIRST = ['meet'];
+/* v10 gating (DESIGN-v10): the first three courses are free in
+   full; the last three are Pro. Copied from Duolingo/Codecademy:
+   generous free depth first, paywall at depth. */
+const FREE_COURSES = ['meet', 'boss', 'brain'];
+const PRO_COURSES = ['check', 'real', 'team'];
+const freeCourses = () => FREE_COURSES.map(id => COURSES.find(c => c.id === id));
+const proCourses = () => PRO_COURSES.map(id => COURSES.find(c => c.id === id));
+const lockGlyph = px => '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" aria-hidden="true"><path d="M7 10 V8 a5 5 0 0 1 10 0 v2 M5 10 h14 v10 H5 Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const courseTrack = c => 'ai';
 const pathLevel = c => AI_PATH.indexOf(c.id) + 1;
 const aiCourses = () => AI_PATH.map(id => COURSES.find(c => c.id === id));
@@ -2429,7 +2437,7 @@ function courseCard(c, opts) {
   const pill = done ? '<span class="state-pill done">Done</span>'
     : locked ? '<span class="state-pill pro">Pro</span>'
     : p.done ? '<span class="state-pill active">Active</span>'
-    : FREE_FIRST.includes(c.id) ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
+    : FREE_COURSES.includes(c.id) ? '<span class="state-pill free">Free</span>' : '<span class="state-pill pro">Pro</span>';
   const cue = opts.parent && !done ? '' : done ? (opts.parent ? 'Report &#8250;' : 'Review &#8250;') : locked ? 'Preview &#8250;' : p.done ? 'Resume &#8250;' : 'Start &#8250;';
   let meta = total + ' missions \u00B7 Ages ' + (COURSE_AGE[c.id] || '7+');
   if (opts.parent) {
@@ -2461,9 +2469,11 @@ function pathNodesHTML() {
   const ai = aiCourses();
   const doneN = ai.filter(c => courseProg(c.id).done >= c.sessions.length).length;
   const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
-  return ai.map((c, i) =>
-    '<span class="pnode' + (i < doneN ? ' done' : (i === current ? ' current' : '')) + '">' +
-    (i < doneN ? '&#10003;' : (i === current ? (i + 1) : '')) + '</span>').join('<span class="plink"></span>');
+  return ai.map((c, i) => {
+    const locked = courseLocked(c) && i >= doneN;
+    return '<span class="pnode' + (i < doneN ? ' done' : locked ? ' locked' : (i === current ? ' current' : '')) + '">' +
+    (i < doneN ? '&#10003;' : locked ? lockGlyph(12) : (i === current ? (i + 1) : '')) + '</span>';
+  }).join('<span class="plink"></span>');
 }
 function pathBannerHTML() {
   const doneN = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
@@ -2483,9 +2493,10 @@ function catalogueEl(opts) {
   const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
   ai.forEach((c, i) => {
     const done = courseProg(c.id).done >= c.sessions.length;
+    const locked = courseLocked(c) && !done;
     const row = document.createElement('div');
-    row.className = 'lvl-row' + (done ? ' done' : (i === current ? ' current' : ''));
-    row.innerHTML = '<span class="lvl-med">' + (done ? '&#10003;' : '0' + (i + 1)) + '</span>';
+    row.className = 'lvl-row' + (done ? ' done' : (i === current ? ' current' : '')) + (locked ? ' locked' : '');
+    row.innerHTML = '<span class="lvl-med">' + (done ? '&#10003;' : locked ? lockGlyph(18) : '0' + (i + 1)) + '</span>';
     row.appendChild(courseCard(c, { ...opts, noCue: true, compact: true }));
     spine.appendChild(row);
   });
@@ -2510,11 +2521,11 @@ function trophySVG(px) {
 }
 function courseLocked(course) {
   if (store.get('pro', '')) return false;
-  return !FREE_FIRST.includes(course.id);
+  return PRO_COURSES.includes(course.id);
 }
 function sessionLocked(course, idx) {
   if (store.get('pro', '')) return false;
-  return !(FREE_FIRST.includes(course.id) && idx === 0);
+  return PRO_COURSES.includes(course.id);
 }
 function startCourseSession(course, idx) {
   const doStart = () => {
@@ -2614,7 +2625,7 @@ function renderPath() {
   $('course-count').textContent = p.done + '/' + c.sessions.length + ' done';
   $('course-pbar').style.width = Math.round(100 * p.done / c.sessions.length) + '%';
   $('course-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill skillpill" data-user-content>' + esc(s) + '</span>').join('');
-  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : 'Mission 1 free';
+  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : FREE_COURSES.includes(c.id) ? 'Free' : 'Pro';
   setPip($('pip-course'), 'idle', 28);
   const wrap = $('path-nodes');
   wrap.innerHTML = '';
@@ -2698,7 +2709,21 @@ function renderComplete(c, rep) {
   $('comp-stat-label').textContent = c.statLabel;
   $('comp-bubble').textContent = c.bubbleDone;
   $('comp-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill">&#10003; ' + esc(s) + '</span>').join('');
-  $('btn-comp-next').onclick = () => { renderChildHome(); show('v-child'); };
+  /* v10 (DESIGN-v10): finishing the last free course earns ONE Pro
+     offer — the celebration renders first, then the primary button
+     routes to the paywall. The flag is set when the offer fires,
+     so a re-opened completion screen never offers twice. */
+  if (c.id === 'brain' && !store.get('pro', '') && !store.get('brainOffer', '')) {
+    $('btn-comp-next').textContent = 'See Pro courses';
+    $('btn-comp-next').onclick = () => {
+      store.set('brainOffer', '1');
+      pendingAction = () => { renderChildHome(); show('v-child'); };
+      show('v-paywall');
+    };
+  } else {
+    $('btn-comp-next').textContent = 'Pick next course';
+    $('btn-comp-next').onclick = () => { renderChildHome(); show('v-child'); };
+  }
   $('btn-comp-report').onclick = () => { if (lastCourseReport) { renderReport(lastCourseReport); show('v-report'); } };
 }
 function renderReport(rep) {
@@ -2762,7 +2787,7 @@ function renderPCourses() {
   $('pcourses-total').textContent = doneTotal + '/' + total + ' missions' + (masteredTotal ? ' \u00B7 ' + masteredTotal + ' mastered' : '');
   const pro = !!store.get('pro', '');
   const ub = $('btn-unlock-all');
-  ub.textContent = pro ? 'Latest report' : 'Unlock all';
+  ub.textContent = pro ? 'Latest report' : 'Unlock Pro';
   ub.onclick = () => {
     if (!pro) { pendingAction = () => { renderPCourses(); show('v-pcourses'); }; show('v-paywall'); return; }
     const rep = store.get('history', []).find(e => e.kind === 'course');
@@ -2776,11 +2801,12 @@ function renderPCourses() {
     g.className = 'pcourse-group ' + cls;
     const done = courses.reduce((a, c) => a + courseProg(c.id).done, 0);
     const tot = courses.reduce((a, c) => a + c.sessions.length, 0);
-    g.innerHTML = '<div class="path-strip"><span class="sticker ' + (cls === 'ai' ? 'sticker-volt' : 'sticker-school') + '">' + label + '</span><span class="ps-count">' + done + '/' + tot + '</span></div>';
+    g.innerHTML = '<div class="path-strip"><span class="sticker ' + (cls === 'ai' ? 'sticker-volt' : 'sticker-pro') + '">' + label + '</span><span class="ps-count">' + done + '/' + tot + '</span></div>';
     for (const c of courses) g.appendChild(courseCard(c, { parent: true }));
     return g;
   };
-  list.appendChild(mkGroup('AI Path', 'ai', aiCourses()));
+  list.appendChild(mkGroup('Free courses', 'ai', freeCourses()));
+  list.appendChild(mkGroup('Pro courses', 'pro', proCourses()));
 }
 function renderPaywallGrid() {
   $('pw-grid').innerHTML = COURSES.map(c =>

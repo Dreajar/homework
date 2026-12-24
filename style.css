@@ -124,6 +124,7 @@ h1,p{margin:0;}
   border:2px solid var(--ink); border-radius:999px; box-shadow:2px 2px 0 var(--ink);
 }
 .sticker-volt{background:var(--ai-volt); color:var(--ink); transform:rotate(-1.5deg);}
+.sticker-pro{background:var(--ai-lilac-tint); color:var(--ai-midnight);}
 .path-nodes{display:flex; align-items:center; gap:6px;}
 .pnode{
   width:28px; height:28px; border-radius:50%; flex:0 0 auto;
@@ -133,6 +134,8 @@ h1,p{margin:0;}
 }
 .pnode.current{background:var(--joy-gold); color:var(--ink); border:2.5px solid var(--ink); animation:nodePulse 2.2s infinite;}
 .pnode.done{background:var(--ai-volt); color:var(--ink); border:2.5px solid var(--ink); font-size:14px;}
+.pnode.locked{background:var(--ai-lilac-tint); color:var(--ai-midnight); border:2.5px solid var(--ink);}
+.pnode svg,.lvl-med svg{display:block;}
 .plink{flex:1; height:4px; border-radius:2px; background:var(--ai-indigo); min-width:6px;}
 .path-nodes.big .pnode{width:34px; height:34px; font-size:15px;}
 @keyframes nodePulse{0%{box-shadow:0 0 0 0 rgba(198,249,50,.7)}70%{box-shadow:0 0 0 10px rgba(198,249,50,0)}100%{box-shadow:0 0 0 0 rgba(198,249,50,0)}}
@@ -201,6 +204,7 @@ h1,p{margin:0;}
   font-family:var(--font-display); font-weight:700; font-size:16px;
 }
 .lvl-row.current .lvl-med{background:var(--joy-gold); color:var(--ink); animation:nodePulse 2.2s infinite;}
+.lvl-row.locked .lvl-med{background:#fff; color:var(--ai-midnight); animation:none;}
 .lvl-row.done .lvl-med{background:var(--state-correct); color:#fff; font-size:19px;}
 .lvl-row.current .ccard{box-shadow:var(--shadow-lg); background:var(--ai-lilac-tint);}
 .lvl-row.cap{align-items:center;}
@@ -704,6 +708,8 @@ textarea{
 .timeline p>span:first-child{font-weight:800;}
 .timeline .tl-val{font-family:var(--font-mono); font-size:13px; font-weight:700; color:var(--ink-muted);}
 .pw-price{text-align:center; font-family:var(--font-display); font-size:16px; font-weight:700; margin:16px 0 12px;}
+.pw-price-sep{margin-left:14px;}
+.xbtn svg{display:block; margin:auto;}
 #v-paywall .cta{margin-bottom:8px;}
 .cancel-line{text-align:center; font-size:12px; font-weight:600; color:var(--ink-muted); margin:8px 0 0;}
 .pw-legal{margin-top:auto; padding-top:16px;}

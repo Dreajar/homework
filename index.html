@@ -379,7 +379,7 @@
   <nav class="subnav"><button data-nav="brief">Brief</button><button class="on" data-nav="courses">Courses</button><button data-nav="summary">Summary</button><button data-nav="history">History</button></nav>
   <div class="card pcourses-bar">
     <p class="pcourses-total" id="pcourses-total">0/60 sessions</p>
-    <button class="cta compact" id="btn-unlock-all">Unlock all</button>
+    <button class="cta compact" id="btn-unlock-all">Unlock Pro</button>
   </div>
   <div id="pcourse-list"></div>
 </section>
@@ -417,7 +417,7 @@
 <!-- Paywall (DESIGN-v4 §7.8) -->
 <section class="view parent" id="v-paywall" hidden>
   <div class="pw-hero">
-    <div class="pw-top"><span class="lib-pill">All-access</span><button class="xbtn" id="btn-pw-close" aria-label="Close">&times;</button></div>
+    <div class="pw-top"><span class="lib-pill">All-access</span><button class="xbtn" id="btn-pw-close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
     <div class="pw-mosaic" id="pw-grid"></div>
     <h1 class="title26 pw-head">Real AI School for Kids</h1>
   </div>
@@ -425,9 +425,9 @@
     <div class="path-nodes" id="pw-path-nodes"></div>
   </div>
   <ul class="pw-checks">
-    <li>6 hands-on AI courses</li>
-    <li>Real missions with Pebble</li>
-    <li>Saved artifacts in Showcase</li>
+    <li>Test AI&rsquo;s work</li>
+    <li>Spot fake photos and voices</li>
+    <li>Ship a real project</li>
     <li>Hints only, never answers</li>
   </ul>
   <div class="timeline">
@@ -436,10 +436,10 @@
     <p><span>Day 5</span><span class="tl-val">Reminder</span></p>
     <p><span>Day 7</span><span class="tl-val">$24.99/mo</span></p>
   </div>
-  <p class="pw-price">$24.99/mo &middot; Cancel anytime</p>
+  <p class="pw-price"><span>$24.99/mo</span><span class="pw-price-sep">Cancel anytime</span></p>
   <button class="cta" id="btn-trial">Start 7-day free trial</button>
   <button class="pbtn flat wide" id="btn-notnow">Not now</button>
-  <p class="cancel-line">Restore &middot; Terms</p>
+  <p class="cancel-line"><span>Restore</span><span class="pw-price-sep">Terms</span></p>
 </section>
 
 <div id="status" role="status" aria-live="polite"></div>
