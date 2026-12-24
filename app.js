@@ -2390,13 +2390,13 @@ const COVER_ART = {
   real: 'art/cover-real.webp',
   team: 'art/cover-team.webp'
 };
-/* v11 row-thumb framing (vision-audit fix): each cover is a wide
-   scene; the square row crop is positioned per course so every
-   character is either whole in the crop or fully out of it —
-   never sliced by the frame edge. Values are object-position x,
-   measured off the cover compositions. Detail heroes keep the
-   full scene (coverSVG itself is untouched). */
-const COVER_POS = { meet: '2%', boss: '10%', brain: '55%', check: '82%', real: '2%', team: '45%' };
+/* v13: covers are composed FOR the centre crop — every character,
+   bubble and key prop lives inside the central square safe zone
+   (DESIGN-v13), so the square row crop is the centre crop for all
+   six courses. The v11 per-course rescue positions are retired;
+   the centre crop being correct everywhere is the proof of the
+   composition rule. Detail heroes keep the full scene. */
+const COVER_POS = { meet: '50%', boss: '50%', brain: '50%', check: '50%', real: '50%', team: '50%' };
 function coverSVG(id) {
   return '<img class="cover-img" src="' + (COVER_ART[id] || '') + '" alt="" aria-hidden="true" draggable="false">';
 }
