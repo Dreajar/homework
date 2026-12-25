@@ -1404,14 +1404,14 @@ function renderSampleSummary() {
    the fresh state too. */
 function renderParentDash() {
   if (!$('dash-course-rows') || typeof COURSES === 'undefined') return;
-  const grp = list => list.reduce((a, c) => [a[0] + courseProg(c.id).done, a[1] + c.sessions.length], [0, 0]);
-  const [fd, ft] = grp(freeCourses());
-  const [pd, pt] = grp(proCourses());
-  $('dash-course-rows').innerHTML = [dashRow('Free courses', fd, ft), dashRow('Pro courses', pd, pt), dashRow('Showcase', store.get('showcase', []).length, 36)].join('');
-  const aiDoneCourses = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  /* v14: the dashboard counts courses, missions, showcase. */
+  const coursesDone = GROUPS.filter(g => groupProg(g).complete).length;
+  const missionsDone = COURSES.reduce((a, c) => a + courseProg(c.id).done, 0);
+  const missionsTotal = COURSES.reduce((a, c) => a + c.sessions.length, 0);
+  $('dash-course-rows').innerHTML = [dashRow('Courses', coursesDone, GROUPS.length), dashRow('Missions', missionsDone, missionsTotal), dashRow('Showcase', store.get('showcase', []).length, 36)].join('');
   if ($('dash-path-count')) {
-    $('dash-path').classList.toggle('done', aiDoneCourses === aiCourses().length);
-    $('dash-path-count').textContent = aiDoneCourses + '/' + aiCourses().length;
+    $('dash-path').classList.toggle('done', coursesDone === GROUPS.length);
+    $('dash-path-count').textContent = coursesDone + '/' + GROUPS.length;
     $('dash-path-nodes').innerHTML = pathNodesHTML();
   }
   const m = getModel();
@@ -2405,11 +2405,28 @@ function motifSVG(id, px) { return coverThumb(id); }
 const COURSE_DOT = { meet: '#4F46C8', boss: '#0F7A3E', brain: '#B85C00', check: '#C72A52', real: '#0E7C86', team: '#7A3FA0' };
 const COURSE_EYEBROW = { AI: 'AI skills' };
 const AI_PATH = ['meet', 'boss', 'brain', 'check', 'real', 'team'];
-/* v10 gating (DESIGN-v10): the first three courses are free in
-   full; the last three are Pro. Copied from Duolingo/Codecademy:
-   generous free depth first, paywall at depth. */
-const FREE_COURSES = ['meet', 'boss', 'brain'];
-const PRO_COURSES = ['check', 'real', 'team'];
+/* v14 gating (DESIGN-v14): Lucas read the six units as ONE
+   course — he was right. The catalogue is 3 courses of 2 units
+   each, ALL free at launch; future courses are the paid layer.
+   PRO_COURSES is empty: no course or mission can lock. The
+   paywall's remaining triggers are the home footer card, the
+   parent Unlock Pro button and the v2 companion/brief gates. */
+const FREE_COURSES = ['meet', 'boss', 'brain', 'check', 'real', 'team'];
+const PRO_COURSES = [];
+const GROUPS = [
+  { id: 'start', title: 'Start With AI', units: ['meet', 'boss'], cover: 'meet', age: '7+' },
+  { id: 'trust', title: 'Trust, But Check', units: ['brain', 'check'], cover: 'brain', age: '8+' },
+  { id: 'make', title: 'Make Something Real', units: ['real', 'team'], cover: 'real', age: '8+' }
+];
+const groupOf = unitId => GROUPS.find(g => g.units.includes(unitId));
+const groupUnits = g => g.units.map(id => COURSES.find(c => c.id === id));
+function groupProg(g) {
+  const us = groupUnits(g);
+  const done = us.reduce((a, c) => a + courseProg(c.id).done, 0);
+  const total = us.reduce((a, c) => a + c.sessions.length, 0);
+  const unitsDone = us.filter(c => courseProg(c.id).done >= c.sessions.length).length;
+  return { done, total, unitsDone, complete: unitsDone === us.length };
+}
 const freeCourses = () => FREE_COURSES.map(id => COURSES.find(c => c.id === id));
 const proCourses = () => PRO_COURSES.map(id => COURSES.find(c => c.id === id));
 const lockGlyph = px => '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" aria-hidden="true"><path d="M7 10 V8 a5 5 0 0 1 10 0 v2 M5 10 h14 v10 H5 Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
@@ -2487,45 +2504,57 @@ function courseCard(c, opts) {
   return b;
 }
 function pathNodesHTML() {
-  const ai = aiCourses();
-  const doneN = ai.filter(c => courseProg(c.id).done >= c.sessions.length).length;
-  const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
-  return ai.map((c, i) => {
-    const locked = courseLocked(c) && i >= doneN;
-    return '<span class="pnode' + (i < doneN ? ' done' : locked ? ' locked' : (i === current ? ' current' : '')) + '">' +
-    (i < doneN ? '&#10003;' : locked ? lockGlyph(12) : (i === current ? (i + 1) : '')) + '</span>';
+  /* v14: the dash nodes count COURSES (3), not units. */
+  const doneN = GROUPS.filter(g => groupProg(g).complete).length;
+  const current = GROUPS.findIndex(g => !groupProg(g).complete);
+  return GROUPS.map((g, i) => {
+    const done = groupProg(g).complete;
+    return '<span class="pnode' + (done ? ' done' : (i === current ? ' current' : '')) + '">' +
+    (done ? '&#10003;' : (i === current ? (i + 1) : '')) + '</span>';
   }).join('<span class="plink"></span>');
+}
+/* v14 course card (DESIGN-v14): a course is a bigger object than
+   a chapter — cover of the pair's first unit, title, one meta
+   line, thin progress bar once started (v12 corpus pattern). */
+function groupCard(g) {
+  const p = groupProg(g);
+  const b = document.createElement('button');
+  b.className = 'ccard gcard' + (p.complete ? ' done' : '');
+  b.id = 'course-' + g.id;
+  b.innerHTML =
+    '<span class="crow-thumb gthumb" style="--cpos:50%">' + coverSVG(g.cover) + '</span>' +
+    '<span class="cbody"><span class="crow-top"><span class="ctitle" data-user-content>' + esc(g.title) + '</span></span>' +
+    '<span class="gmeta" data-user-content>2 units, Ages ' + g.age + '</span>' +
+    (p.done ? '<span class="crow-bar' + (p.complete ? ' done' : '') + '"><i style="width:' + Math.round(100 * p.done / p.total) + '%"></i></span>' : '') +
+    '</span>';
+  b.addEventListener('click', () => openCourse(g.id));
+  return b;
 }
 function catalogueEl(opts) {
   const frag = document.createElement('div');
-  /* v11 (DESIGN-v11): no standalone progress band — 0 of 15
-     corpus apps duplicate list progress above the list. Overall
-     progress folds into this one slim header row; per-course
-     state lives on the spine medallions and rows. */
+  /* v14 (DESIGN-v14): the home is a course catalogue. Slim
+     header (count = courses, the catalogue's own unit), the 3
+     course cards, and one honest footer card for the paid
+     future — no invented course names or covers. */
   const head = document.createElement('div');
   head.className = 'path-head';
-  const doneN = aiCourses().filter(c => courseProg(c.id).done >= c.sessions.length).length;
-  head.innerHTML = '<span class="ph-lab">AI Path</span>' +
-    '<span class="ph-count">' + doneN + '/' + aiCourses().length + '</span>';
+  const doneN = GROUPS.filter(g => groupProg(g).complete).length;
+  head.innerHTML = '<span class="ph-lab">Courses</span>' +
+    '<span class="ph-count">' + doneN + '/' + GROUPS.length + '</span>';
   frag.appendChild(head);
-  const spine = document.createElement('div');
-  spine.className = 'path-spine';
-  const ai = aiCourses();
-  const current = ai.findIndex(c => courseProg(c.id).done < c.sessions.length);
-  ai.forEach((c, i) => {
-    const done = courseProg(c.id).done >= c.sessions.length;
-    const locked = courseLocked(c) && !done;
-    const row = document.createElement('div');
-    row.className = 'lvl-row' + (done ? ' done' : (i === current ? ' current' : '')) + (locked ? ' locked' : '');
-    row.innerHTML = '<span class="lvl-med">' + (done ? '&#10003;' : locked ? lockGlyph(18) : '0' + (i + 1)) + '</span>';
-    row.appendChild(courseCard(c, { ...opts, noCue: true, compact: true }));
-    spine.appendChild(row);
+  const list = document.createElement('div');
+  list.className = 'cat-list';
+  GROUPS.forEach(g => list.appendChild(groupCard(g)));
+  const more = document.createElement('button');
+  more.className = 'more-pro';
+  more.id = 'more-pro';
+  more.innerHTML = '<span class="mp-lock">' + lockGlyph(16) + '</span><span class="mp-lab" data-user-content>More courses with Pro</span>';
+  more.addEventListener('click', () => {
+    pendingAction = () => { renderChildHome(); show('v-child'); };
+    show('v-paywall');
   });
-  const cap = document.createElement('div');
-  cap.className = 'lvl-row cap';
-  cap.innerHTML = '<span class="lvl-med trophy-med">&#9733;</span><span class="cap-lab">Path finish</span>';
-  spine.appendChild(cap);
-  frag.appendChild(spine);
+  list.appendChild(more);
+  frag.appendChild(list);
   return frag;
 }
 function renderFirst() {
@@ -2624,12 +2653,23 @@ function renderShowcase() {
     rail.appendChild(card);
   });
 }
-/* ---- path view ---- */
-let pathCourse = null, pathSel = 0;
+/* ---- path view (v14: the course, its 2 units as spine sections) ---- */
+let pathCourse = null, pathSel = 0, pathGroup = null;
 function openCourse(id, selIdx) {
-  pathCourse = COURSES.find(c => c.id === id);
-  const p = courseProg(id);
-  pathSel = Math.min(selIdx != null ? selIdx : p.done, pathCourse.sessions.length - 1);
+  /* Accepts a course (group) id or a unit id; a unit id resolves
+     to its course with that unit selected. */
+  let g = GROUPS.find(x => x.id === id);
+  let unit = null;
+  if (!g) { unit = COURSES.find(c => c.id === id); g = unit ? groupOf(unit.id) : null; }
+  if (!g) return;
+  pathGroup = g;
+  const us = groupUnits(g);
+  if (!unit) {
+    unit = us.find(c => courseProg(c.id).done < c.sessions.length) || us[us.length - 1];
+  }
+  pathCourse = unit;
+  const p = courseProg(unit.id);
+  pathSel = Math.min(selIdx != null ? selIdx : p.done, unit.sessions.length - 1);
   renderPath();
   show('v-course');
   requestAnimationFrame(() => {
@@ -2638,53 +2678,63 @@ function openCourse(id, selIdx) {
   });
 }
 function renderPath() {
-  const c = pathCourse, p = courseProg(c.id);
-  $('course-cover').innerHTML = coverSVG(c.id);
-  $('course-eyebrow').textContent = 'AI Path \u00B7 Level ' + pathLevel(c) + ' of ' + AI_PATH.length;
-  $('v-course').dataset.track = courseTrack(c);
-  $('course-title').textContent = c.title;
-  $('course-count').textContent = p.done + '/' + c.sessions.length + ' done';
-  $('course-pbar').style.width = Math.round(100 * p.done / c.sessions.length) + '%';
-  $('course-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill skillpill" data-user-content>' + esc(s) + '</span>').join('');
-  $('lessons-note').textContent = courseLocked(c) ? 'Pro' : p.done ? p.done + '/' + c.sessions.length + ' done' : FREE_COURSES.includes(c.id) ? 'Free' : 'Pro';
+  const g = pathGroup, c = pathCourse;
+  const gp = groupProg(g);
+  const us = groupUnits(g);
+  $('course-cover').innerHTML = coverSVG(g.cover);
+  $('course-eyebrow').textContent = 'Course ' + (GROUPS.indexOf(g) + 1) + ' of ' + GROUPS.length;
+  $('v-course').dataset.track = 'ai';
+  $('course-title').textContent = g.title;
+  $('course-count').textContent = gp.done + '/' + gp.total + ' done';
+  $('course-pbar').style.width = Math.round(100 * gp.done / gp.total) + '%';
+  const skills = [...new Set(us.flatMap(u => u.skillsBuilt))];
+  $('course-skills').innerHTML = skills.map(s => '<span class="spill skillpill" data-user-content>' + esc(s) + '</span>').join('');
+  $('lessons-note').textContent = gp.done ? gp.done + '/' + gp.total + ' done' : 'Free';
   setPip($('pip-course'), 'idle', 28);
   const wrap = $('path-nodes');
   wrap.innerHTML = '';
-  const lockGlyph = '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><path d="M7 10 V8 a5 5 0 0 1 10 0 v2 M5 10 h14 v10 H5 Z" fill="none" stroke="#555B6E" stroke-width="2.4"/></svg>';
-  c.sessions.forEach((s, i) => {
-    const row = document.createElement('button');
-    const state = p.sessState[i];
-    let cls, glyph, badge = '';
-    if (i < p.done) {
-      cls = state === 'solo' ? 'done' : 'help'; glyph = '&#10003;';
-      badge = '<span class="sbadge done">Done</span>';
-    } else if (i === p.done) {
-      const stuckHere = topStuckSkill() && s.steps.some(st => st.skill === topStuckSkill());
-      cls = stuckHere ? 'stuckn' : 'current'; glyph = String(i + 1);
-      badge = sessionLocked(c, i) ? '<span class="sbadge pro">Pro</span>'
-        : '<span class="sbadge next">' + (stuckHere ? 'Again' : 'Next') + '</span>';
-      if (i === 0 && p.done === 0 && !sessionLocked(c, i)) badge = '<span class="sbadge free">Free</span>';
-    } else if (sessionLocked(c, i)) {
-      cls = 'locked'; glyph = lockGlyph; badge = '<span class="sbadge pro">Pro</span>';
-    } else { cls = 'upcoming'; glyph = String(i + 1); }
-    row.className = 'srow ' + cls + (i === pathSel ? ' sel' : '');
-    row.dataset.i = i;
-    row.setAttribute('aria-label', 'Mission ' + (i + 1));
-    row.innerHTML = '<span class="snode">' + glyph + '</span><span class="stitle" data-user-content>' + esc(s.title) + '</span>' + badge;
-    row.addEventListener('click', () => { pathSel = i; renderPath(); });
-    wrap.appendChild(row);
+  us.forEach((u, ui) => {
+    const up = courseProg(u.id);
+    const uhead = document.createElement('div');
+    uhead.className = 'urow-head' + (u.id === c.id ? ' sel' : '');
+    uhead.innerHTML = '<span class="lvl-med umed">' + (up.done >= u.sessions.length ? '&#10003;' : (ui + 1)) + '</span>' +
+      '<span class="uhead-mid"><span class="uhead-title" data-user-content>' + esc(u.title) + '</span>' +
+      '<span class="uhead-count">' + up.done + '/' + u.sessions.length + '</span></span>';
+    wrap.appendChild(uhead);
+    u.sessions.forEach((s, i) => {
+      const row = document.createElement('button');
+      const state = up.sessState[i];
+      let cls, glyph, badge = '';
+      if (i < up.done) {
+        cls = state === 'solo' ? 'done' : 'help'; glyph = '&#10003;';
+        badge = '<span class="sbadge done">Done</span>';
+      } else if (i === up.done) {
+        const stuckHere = topStuckSkill() && s.steps.some(st => st.skill === topStuckSkill());
+        cls = stuckHere ? 'stuckn' : 'current'; glyph = String(i + 1);
+        badge = '<span class="sbadge next">' + (stuckHere ? 'Again' : 'Next') + '</span>';
+        if (i === 0 && up.done === 0) badge = '<span class="sbadge free">Free</span>';
+      } else { cls = 'upcoming'; glyph = String(i + 1); }
+      row.className = 'srow ' + cls + (u.id === c.id && i === pathSel ? ' sel' : '');
+      row.dataset.i = i;
+      row.dataset.unit = u.id;
+      row.setAttribute('aria-label', 'Mission ' + (i + 1));
+      row.innerHTML = '<span class="snode">' + glyph + '</span><span class="stitle" data-user-content>' + esc(s.title) + '</span>' + badge;
+      row.addEventListener('click', () => { pathCourse = u; pathSel = i; renderPath(); });
+      wrap.appendChild(row);
+    });
+    const complete = up.done >= u.sessions.length;
+    const trow = document.createElement('button');
+    trow.className = 'srow trophy-row' + (complete ? ' gold' : '');
+    if (ui === 0) trow.id = 'path-trophy';
+    trow.dataset.unit = u.id;
+    trow.setAttribute('aria-label', 'Unit trophy');
+    trow.innerHTML = '<span class="snode trophy">' + trophySVG(18) + '</span><span class="stitle">' + (complete ? 'View trophy' : 'Unit trophy') + '</span>' + (complete ? '<span class="sbadge done">Done</span>' : '');
+    trow.addEventListener('click', () => {
+      if (complete) { const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === u.id); if (rep) { renderComplete(u, rep); show('v-complete'); } }
+      else status('Finish every session first.');
+    });
+    wrap.appendChild(trow);
   });
-  const complete = p.done >= c.sessions.length;
-  const trow = document.createElement('button');
-  trow.className = 'srow trophy-row' + (complete ? ' gold' : '');
-  trow.id = 'path-trophy';
-  trow.setAttribute('aria-label', 'Course trophy');
-  trow.innerHTML = '<span class="snode trophy">' + trophySVG(18) + '</span><span class="stitle">' + (complete ? 'View trophy' : 'Course trophy') + '</span>' + (complete ? '<span class="sbadge done">Done</span>' : '');
-  trow.addEventListener('click', () => {
-    if (complete) { const rep = store.get('history', []).find(e => e.kind === 'course' && e.courseId === c.id); if (rep) { renderComplete(c, rep); show('v-complete'); } }
-    else status('Finish every session first.');
-  });
-  wrap.appendChild(trow);
   renderLaunch();
 }
 function renderLaunch() {
@@ -2730,21 +2780,12 @@ function renderComplete(c, rep) {
   $('comp-stat-label').textContent = c.statLabel;
   $('comp-bubble').textContent = c.bubbleDone;
   $('comp-skills').innerHTML = c.skillsBuilt.map(s => '<span class="spill">&#10003; ' + esc(s) + '</span>').join('');
-  /* v10 (DESIGN-v10): finishing the last free course earns ONE Pro
-     offer — the celebration renders first, then the primary button
-     routes to the paywall. The flag is set when the offer fires,
-     so a re-opened completion screen never offers twice. */
-  if (c.id === 'brain' && !store.get('pro', '') && !store.get('brainOffer', '')) {
-    $('btn-comp-next').textContent = 'See Pro courses';
-    $('btn-comp-next').onclick = () => {
-      store.set('brainOffer', '1');
-      pendingAction = () => { renderChildHome(); show('v-child'); };
-      show('v-paywall');
-    };
-  } else {
-    $('btn-comp-next').textContent = 'Pick next course';
-    $('btn-comp-next').onclick = () => { renderChildHome(); show('v-child'); };
-  }
+  /* v14: the v10 Brain-completion Pro offer is removed — with all
+     3 courses free there is nothing to offer at that moment. The
+     paywall is reached from the home footer card and the parent
+     Unlock Pro button only (plus the v2 companion/brief gates). */
+  $('btn-comp-next').textContent = 'Pick next course';
+  $('btn-comp-next').onclick = () => { renderChildHome(); show('v-child'); };
   $('btn-comp-report').onclick = () => { if (lastCourseReport) { renderReport(lastCourseReport); show('v-report'); } };
 }
 function renderReport(rep) {
@@ -2817,17 +2858,16 @@ function renderPCourses() {
   };
   const list = $('pcourse-list');
   list.innerHTML = '';
-  const mkGroup = (label, cls, courses) => {
-    const g = document.createElement('div');
-    g.className = 'pcourse-group ' + cls;
-    const done = courses.reduce((a, c) => a + courseProg(c.id).done, 0);
-    const tot = courses.reduce((a, c) => a + c.sessions.length, 0);
-    g.innerHTML = '<div class="path-strip"><span class="sticker ' + (cls === 'ai' ? 'sticker-volt' : 'sticker-pro') + '">' + label + '</span><span class="ps-count">' + done + '/' + tot + '</span></div>';
-    for (const c of courses) g.appendChild(courseCard(c, { parent: true }));
-    return g;
-  };
-  list.appendChild(mkGroup('Free courses', 'ai', freeCourses()));
-  list.appendChild(mkGroup('Pro courses', 'pro', proCourses()));
+  /* v14: parent courses group by the 3 courses; each section
+     carries its 2 unit cards with full meta (ages live here). */
+  for (const g of GROUPS) {
+    const sec = document.createElement('div');
+    sec.className = 'pcourse-group ai';
+    const gp = groupProg(g);
+    sec.innerHTML = '<div class="path-strip"><span class="sticker sticker-volt">' + esc(g.title) + '</span><span class="ps-count">' + gp.done + '/' + gp.total + '</span></div>';
+    for (const c of groupUnits(g)) sec.appendChild(courseCard(c, { parent: true }));
+    list.appendChild(sec);
+  }
 }
 function renderPaywallGrid() {
   $('pw-grid').innerHTML = COURSES.map(c =>

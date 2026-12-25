@@ -250,6 +250,29 @@ h1,p{margin:0;}
 .crow-bar i{display:block; height:100%; background:var(--ai-violet); border-radius:999px;}
 .crow-bar.done i{background:var(--state-correct);}
 
+/* v14 catalogue (DESIGN-v14): course cards are bigger objects
+   than chapter rows — taller card, meta line returns (it lives
+   on course cards; the word gate is met by the shorter list). */
+.cat-list{display:flex; flex-direction:column; gap:14px; margin-top:14px;}
+.ccard.gcard{display:flex; align-items:stretch; height:148px; margin:0; text-align:left;}
+.gthumb{flex:0 0 148px; width:148px;}
+.ccard.gcard .cbody{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; padding:12px 14px;}
+.ccard.gcard .ctitle{font-size:19px; line-height:24px; white-space:normal;}
+.gmeta{display:block; margin-top:5px; font-size:13px; font-weight:600; color:var(--ink-muted);}
+.ccard.gcard.done{background:var(--ai-lilac-tint);}
+.more-pro{display:flex; align-items:center; gap:10px; width:100%; padding:16px; background:#fff; border:var(--border-ink); border-radius:var(--radius-card,20px); box-shadow:var(--shadow-md); font:inherit; cursor:pointer; color:var(--ai-midnight);}
+.more-pro:active{transform:translateY(3px); box-shadow:0 1px 0 var(--ink);}
+.mp-lock{display:flex; color:var(--ai-violet);}
+.mp-lab{font-size:16px; font-weight:800;}
+/* v14 course detail: unit section headers on the spine */
+.urow-head{display:flex; align-items:center; gap:12px; margin:22px 0 4px;}
+.urow-head:first-child{margin-top:6px;}
+.umed{flex:0 0 auto; width:38px; height:38px; border-radius:50%; border:var(--border-ink); background:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:var(--ai-midnight);}
+.urow-head.sel .umed{background:var(--joy-gold); color:var(--ink);}
+.uhead-mid{display:flex; align-items:baseline; gap:10px; min-width:0;}
+.uhead-title{font-size:17px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.uhead-count{font-size:13px; font-weight:700; color:var(--ink-muted);}
+
 /* ---------- child home ---------- */
 .recall-row{display:flex; align-items:center; gap:12px; margin-top:12px; padding:0 2px;}
 .pip-med{flex:0 0 auto; display:flex;}
