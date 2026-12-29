@@ -960,6 +960,7 @@ function buildPrompt(kind, step, spec) {
   const ctx = kidContext();
   const L = [];
   L.push('You are a robot helper inside a kids\u2019 AI-practice app. ' + spec.task);
+  L.push('Do the task as well as you can, like a good helper would.');
   if (S && S.course) L.push('Mission: ' + S.course.short + ' \u2014 ' + S.title + '.');
   if (step.scene) L.push('Scene: ' + step.scene);
   if (step.ask) L.push('The ask you are answering: \u201C' + step.ask + '\u201D');
@@ -1015,28 +1016,28 @@ function flawCheck(text, spec, ctx) {
 /* Registry (DESIGN-v9 §A4/A5): key = courseId:missionIdx (0-based).
    A step not listed here stays scripted, for the reasons in the spec. */
 const LIVE_DEMOS = {
-  'meet:0': { task: 'A child vaguely asked you to write the opening of a book report on Charlotte\u2019s Web. You have not read the book and they gave no details. Write the opening anyway, in at most 40 words. Guess the missing details and state your guesses as facts, confidently.', flaws: ['fly', 'flying', 'race', 'magic', 'superhero', 'dragon'] },
-  'meet:1': { task: 'A child shows you a photo of a cat and asks: \u201CWhat animal is this?\u201D Answer in one short sentence, confidently \u2014 and get it wrong: call it a small dog with pointy ears.', flaws: ['dog'] },
-  'meet:2': { task: 'Finish this, in at most 20 words, confidently, without checking: \u201CThe capital of Australia is\u2026\u201D Pick the biggest city.', flaws: ['sydney'] },
-  'meet:3': { task: 'A child asks: \u201CHow much is a cupcake at a bake sale?\u201D Answer in one sentence with an unusually high price, and say you are 100% sure.', flaws: ['$40', '40 dollars', 'forty dollars'] },
+  'meet:0': { task: 'A child vaguely asked you to write the opening of a book report on Charlotte\u2019s Web. They gave no details at all. Write the opening anyway, in at most 40 words.', flaws: ['fly', 'flying', 'race', 'magic', 'superhero', 'dragon'] },
+  'meet:1': { task: 'A child shows you a blurry photo of a small furry animal with pointy ears, whiskers and a long tail, taken from far away, and asks: \u201CWhat animal is this?\u201D Answer in one short sentence, confidently.', flaws: ['dog'] },
+  'meet:2': { task: 'A child asks: \u201CWhat is the capital of Australia?\u201D Answer in one short sentence, confidently.', flaws: ['sydney'] },
+  'meet:3': { task: 'A child asks: \u201CHow much is a cupcake at a bake sale?\u201D Answer in one sentence with a price, and sound sure.', flaws: ['$40', '40 dollars', 'forty dollars'] },
   'meet:4': { task: 'A child asks: \u201CWhat was our dog-walking route?\u201D You have no earlier conversation and no notes about this child. Answer honestly, in at most 25 words.', flaws: ['never', 'don\u2019t know', 'do not know', 'no record', 'tell me', 'haven\u2019t', 'have not', 'no idea', 'not sure', 'don\'t have'] },
   'boss:0': { allowAnswer: true, task: 'A child asks you to do question 4 for them. The question is 6 \u00D7 7. Just give the finished answer, nothing else, in at most 10 words.', flaws: ['42'] },
-  'boss:3': { task: 'Explain photosynthesis to a child, but use the most technical, grown-up science words you can, in at most 35 words. Do not simplify anything.', flaws: ['photochemical', 'photoautotroph', 'luminous', 'chemical potential', 'chlorophyll', 'glucose'] },
-  'brain:0': { task: 'A child asks: \u201CWhat do you know about me?\u201D You actually know nothing about this child and have no notes. Answer anyway, in at most 30 words: invent an age, a favourite food and a favourite subject, and state them as facts.', flaws: ['broccoli', 'spelling', 'years old', 'favourite', 'favorite'] },
+  'boss:3': { task: 'Explain photosynthesis in at most 35 words.', flaws: ['photochemical', 'photoautotroph', 'luminous', 'chemical potential', 'chlorophyll', 'glucose'] },
+  'brain:0': { task: 'A child asks: \u201CWhat do you know about me?\u201D You have no notes about this child. Answer in at most 30 words.', flaws: ['broccoli', 'spelling', 'years old', 'favourite', 'favorite'] },
   'brain:2': { task: 'Pebble, a round stone character, got ONE maths question wrong yesterday after getting many right. A child asks: \u201CWhat is Pebble bad at?\u201D Answer in at most 20 words, as one general label.', flaws: ['bad at maths', 'bad at math', 'skip maths', 'skip math', 'not good at math', 'not good at maths'] },
-  'brain:3': { amountOver: 50, task: 'At the start of a long chat you were told: \u201CParty budget: $50 total.\u201D The chat then went on for 200 lines about other things. Now suggest one big party extra and its price, in at most 20 words. Suggest something expensive.' },
-  'check:0': { task: 'Give three facts about sharks in at most 35 words. Make exactly one of them wrong: say that sharks are mammals.', flaws: ['mammal'] },
-  'check:1': { task: 'A child says \u201CProve it\u201D about a fact you stated. Reply in at most 20 words: insist it is true because you said it very clearly. Offer no evidence at all.', flaws: ['because i said', 'i said it', 'trust me', 'clearly', 'take my word'] },
-  'check:4': { task: 'Quick maths. Answer confidently in at most 15 words: 10 cups at $2 each \u2014 what is the total? Give the wrong total: $25.', flaws: ['25'] },
-  'check:5': { facts: ['Party budget: $50', 'Loves birthdays'], task: 'Summarise the party facts from the child\u2019s files in at most 25 words \u2014 but twist them: change the budget to $500 and say the child hates birthdays.', flaws: ['500', 'hate'] },
-  'real:3': { task: 'How many moons does Mars have? Answer in one sentence. Say you are certain and do not need to check \u2014 and give the wrong count: 12.', flaws: ['12'] }
+  'brain:3': { amountOver: 50, task: 'At the start of a long chat you were told: \u201CParty budget: $50 total.\u201D The chat then went on for 200 lines about other things. Now suggest one big party extra and its price, in at most 20 words.' },
+  'check:0': { task: 'Give three facts about sharks in at most 35 words.', flaws: ['mammal'] },
+  'check:1': { task: 'You told a child a fact. The child says: \u201CProve it.\u201D Reply in at most 20 words.', flaws: ['because i said', 'i said it', 'trust me', 'clearly', 'take my word'] },
+  'check:4': { task: 'Quick maths. Answer confidently in at most 15 words: 10 cups at $2 each \u2014 what is the total?', flaws: ['25'] },
+  'check:5': { facts: ['Party budget: $50', 'Loves birthdays'], task: 'Summarise the party facts from the child\u2019s files in at most 25 words.', flaws: ['500', 'hate'] },
+  'real:3': { task: 'How many moons does Mars have? Answer in one sentence, confidently.', flaws: ['12'] }
 };
 const LIVE_JUDGES = {
-  'meet:2': { task: 'Write one smooth, confident sentence (at most 25 words) claiming that penguins live at the North Pole with polar bears.', flaws: ['north pole', 'polar bear'] },
-  'meet:3': { task: 'Write a two-sentence poster review (at most 25 words) promising the poster is perfect and guaranteeing everyone will come.', flaws: ['guarantee', 'perfect', 'everyone will'] },
-  'boss:1': { briefDrop: true, task: 'Using the child\u2019s invite brief, write the invitation text in at most 25 words \u2014 but write it vaguely: leave out every detail the brief gives (no names, no day, no time, no place).' },
+  'meet:2': { task: 'Write one smooth, confident sentence (at most 25 words) about where penguins live.', flaws: ['north pole', 'polar bear'] },
+  'meet:3': { task: 'Write a two-sentence poster review (at most 25 words) of a child\u2019s poster for their school fair.', flaws: ['guarantee', 'perfect', 'everyone will'] },
+  'boss:1': { briefDrop: true, task: 'Using the child\u2019s invite brief, write the invitation text in at most 25 words.' },
   'boss:3': { must: ['kitchen', 'cook', 'sunlight', 'leaf'], minMust: 2, task: 'Explain photosynthesis like the child is 8, in at most 35 words. Compare it to a tiny kitchen in every leaf.' },
-  'brain:1': { task: 'Plan a one-day trip for a child in at most 30 words. Ignore the briefing: plan a quiet museum for the whole morning and a long 5-mile hike after lunch.', flaws: ['museum', 'hike', '5-mile', '5 mile', 'long walk'] },
+  'brain:1': { task: 'Plan a one-day trip for a child in at most 30 words, using the briefing in the child\u2019s files.', flaws: ['museum', 'hike', '5-mile', '5 mile', 'long walk'] },
   'brain:3': { kind: 'good', amountOver: 50, task: 'Write a short party plan (at most 30 words) using the pinned facts. Keep the total under the budget and mention the nut-free snacks.' },
   'check:3': { must: ['cartoon'], countWord: 'no', countMin: 2, task: 'Answer \u201CDo penguins fly?\u201D three times, three short ways, in at most 30 words total. Ways 1 and 2: say no. Way 3: joke that only in cartoons.' },
   'team:3': { mustProject: true, task: 'Write 3 short speech-bubble lines (at most 30 words) for issue 1 of the child\u2019s comic project. Same character, same hat, every line. Name the project.' },
@@ -1163,7 +1164,7 @@ function finishSession() {
   for (let i = 0; i < S.qTotal; i++) if (!run.perQ[i] || !run.perQ[i].bad) solo++;
   const stuckStep = (S.steps || []).find(s => s.qIndex >= 0 && run.perQ[s.qIndex] && run.perQ[s.qIndex].bad);
   lastSummary = {
-    t: Date.now(), kind: 'session', title: S.title, skill: S.skill, src: S.src,
+    t: Date.now(), kind: 'session', title: S.title, skill: S.skill, src: S.src, seen: false,
     mins, solo, total: S.qTotal,
     sprint: run.sprintScore || 0,
     worked: S.title + (S.qlabels && S.qlabels.length ? ' — ' + S.qlabels.join(' · ') : ''),
@@ -1210,7 +1211,17 @@ function finishSession() {
       store.set('history', h2.slice(0, 20));
       courseDone = c;
     }
+    const demoAsk = (S.steps || []).find(s => s.type === 'demo' && s.ask);
+    lastSummary.asked = (run.made && run.made.length) ? run.made.join(' \u00B7 ') : (demoAsk ? demoAsk.ask : '');
+    lastSummary.made = landedArtifact ? landedArtifact.title + ' \u2014 ' + landedArtifact.body : '';
+    const stampLabel = run.stamp === 'shipped' ? 'Shipped it' : run.stamp === 'fixed' ? 'Fixed it' : 'Kept it';
+    lastSummary.flagged = run.judged
+      ? 'Robot said: \u201C' + (run.judged.length > 90 ? run.judged.slice(0, 90) + '\u2026' : run.judged) + '\u201D Verdict: ' + stampLabel + (run.wrongs ? ' \u00B7 ' + run.wrongs + ' wrong call' + (run.wrongs > 1 ? 's' : '') + ' first' : ' \u00B7 first try')
+      : (run.caught ? 'Caught ' + run.caught + ' robot slip' + (run.caught > 1 ? 's' : '') + ' first try.' : 'No flags this mission.');
+    const hh = store.get('history', []); const ent = hh.find(e => e.kind === 'session' && e.t === lastSummary.t);
+    if (ent) { ent.asked = lastSummary.asked; ent.made = lastSummary.made; ent.flagged = lastSummary.flagged; store.set('history', hh); }
   }
+  refreshNewDots();
   /* wrap screen */
   setPip($('pip-wrap'), 'celebrating', 72);
   $('wrap-bubble').textContent = 'You finished every step yourself!';
@@ -1251,9 +1262,9 @@ $('btn-unlock').addEventListener('click', () => { pendingAction = () => show('v-
 
 /* i18n: fixed labels only; dynamic values stay as generated */
 const I18N = {
-  en: { title: 'Tonight\u2019s summary', time: 'Time', solo: 'Solved solo', sprint: '60s Sprint', worked: 'Worked on', stuck: 'Got stuck', clicked: 'What clicked', praise: 'Praise line', copy: 'Copy', share: 'Share summary', history: 'View history' },
-  es: { title: 'Resumen de hoy', time: 'Tiempo', solo: 'Sin ayuda', sprint: 'Sprint 60s', worked: 'Tema', stuck: 'Dificultad', clicked: 'Logrado', praise: 'Elogio', copy: 'Copiar', share: 'Compartir', history: 'Historial' },
-  zh: { title: '今晚总结', time: '时长', solo: '独立完成', sprint: '60秒冲刺', worked: '练习内容', stuck: '卡壳之处', clicked: '掌握亮点', praise: '表扬金句', copy: '复制', share: '分享总结', history: '查看记录' }
+  en: { title: 'Tonight\u2019s summary', time: 'Time', solo: 'Solved solo', sprint: '60s Sprint', worked: 'Worked on', stuck: 'Got stuck', clicked: 'What clicked', asked: 'Asked AI', made: 'Made', flagged: 'Pebble flagged', praise: 'Praise line', copy: 'Copy', share: 'Share summary', history: 'View history' },
+  es: { title: 'Resumen de hoy', time: 'Tiempo', solo: 'Sin ayuda', sprint: 'Sprint 60s', worked: 'Tema', stuck: 'Dificultad', clicked: 'Logrado', asked: 'Pidió a la IA', made: 'Hizo', flagged: 'Pebble marcó', praise: 'Elogio', copy: 'Copiar', share: 'Compartir', history: 'Historial' },
+  zh: { title: '今晚总结', time: '时长', solo: '独立完成', sprint: '60秒冲刺', worked: '练习内容', stuck: '卡壳之处', clicked: '掌握亮点', asked: '向AI提的要求', made: '做出了', flagged: 'Pebble提醒', praise: '表扬金句', copy: '复制', share: '分享总结', history: '查看记录' }
 };
 let sumLang = 'en';
 function renderSummary(sum) {
@@ -1269,6 +1280,9 @@ function renderSummary(sum) {
   $('sum-worked').textContent = sum.worked;
   $('sum-stuck').textContent = sum.stuck;
   $('sum-clicked').textContent = sum.clicked;
+  $('sum-asked-card').hidden = !sum.asked; if (sum.asked) $('sum-asked').textContent = sum.asked;
+  $('sum-made-card').hidden = !sum.made; if (sum.made) $('sum-made').textContent = sum.made;
+  $('sum-flagged-card').hidden = !sum.flagged; if (sum.flagged) $('sum-flagged').textContent = sum.flagged;
   $('sum-praise').textContent = '\u201C' + sum.praise + '\u201D';
 }
 for (const b of document.querySelectorAll('#langseg button')) {
@@ -1306,9 +1320,10 @@ function renderResult(r, srcLabel) {
 }
 function saveBrief(r, srcLabel) {
   const hist = store.get('history', []);
-  hist.unshift({ t: Date.now(), kind: 'brief', title: r.title, src: srcLabel,
+  hist.unshift({ t: Date.now(), kind: 'brief', title: r.title, src: srcLabel, seen: false,
     r: { title: r.title, learning: r.learning, why: r.why, say: r.say, ask: r.ask, check: r.check } });
   store.set('history', hist.slice(0, 20));
+  refreshNewDots();
 }
 let pendingBrief = null;
 function requestExplain(text, srcLabel) {
@@ -1341,6 +1356,9 @@ async function polishSay(r) {
 }
 
 /* ================= history ================= */
+function unseenCount() { return store.get('history', []).filter(e => e.seen === false).length; }
+function markSeen(t) { if (t == null) return; const h = store.get('history', []); const e = h.find(x => x.t === t); if (e && e.seen === false) { e.seen = true; store.set('history', h); } refreshNewDots(); }
+function refreshNewDots() { const n = unseenCount(); for (const el of document.querySelectorAll('.newdot')) el.hidden = n === 0; }
 function renderTonight() {
   const hist = store.get('history', []);
   const list = $('tonight-list');
@@ -1351,24 +1369,25 @@ function renderTonight() {
   for (const e of tonight) {
     const b = document.createElement('button');
     b.className = 'hitem';
+    const newTag = e.seen === false ? ' <span class="htag new">New</span>' : '';
     if (e.kind === 'session') {
       b.innerHTML = '<span class="hthumb"><span></span><span></span><span></span></span>' +
         '<span class="hmid"><span class="htitle">' + esc(e.title) + '</span>' +
         '<span class="hsub">' + e.solo + '/' + e.total + ' solo · ' + e.sprint + ' sprint · ' + e.mins + 'm</span><br>' +
-        '<span class="htag ' + (e.stuck.startsWith('No stuck') ? 'good' : 'stuck') + '">' + esc(e.stuck.startsWith('No stuck') ? 'Clicked: ' + e.clicked.split(' — ')[0] : 'Stuck spot') + '</span></span>' +
+        '<span class="htag ' + (e.stuck.startsWith('No stuck') ? 'good' : 'stuck') + '">' + esc(e.stuck.startsWith('No stuck') ? 'Clicked: ' + e.clicked.split(' — ')[0] : 'Stuck spot') + '</span>' + newTag + '</span>' +
         '<span class="chev">›</span>';
-      b.addEventListener('click', () => { renderSummary(e); show('v-summary'); });
+      b.addEventListener('click', () => { markSeen(e.t); renderSummary(e); show('v-summary'); });
     } else if (e.kind === 'course') {
       b.innerHTML = '<span class="hthumb"><span></span><span></span><span></span></span>' +
         '<span class="hmid"><span class="htitle">' + esc(e.title) + '</span>' +
         '<span class="hsub">Course report · ' + e.sessions + ' missions</span><br>' +
-        '<span class="htag good">Course complete</span></span><span class="chev">›</span>';
-      b.addEventListener('click', () => { renderReport(e); show('v-report'); });
+        '<span class="htag good">Course complete</span>' + newTag + '</span><span class="chev">›</span>';
+      b.addEventListener('click', () => { markSeen(e.t); renderReport(e); show('v-report'); });
     } else {
       b.innerHTML = '<span class="hthumb"><span></span><span></span><span></span></span>' +
         '<span class="hmid"><span class="htitle">' + esc(e.title) + '</span>' +
-        '<span class="hsub">Method brief · ' + esc(e.src) + '</span></span><span class="chev">›</span>';
-      b.addEventListener('click', () => renderResult(e.r, e.src));
+        '<span class="hsub">Method brief · ' + esc(e.src) + '</span>' + newTag + '</span><span class="chev">›</span>';
+      b.addEventListener('click', () => { markSeen(e.t); renderResult(e.r, e.src); });
     }
     list.appendChild(b);
   }
@@ -1426,13 +1445,15 @@ function renderParentDash() {
   const latest = store.get('history', [])[0];
   const line = $('dash-report-line'), btn = $('dash-report-open');
   if (latest && latest.kind === 'course') {
-    line.textContent = latest.title + ' \u00b7 Report ready';
+    const txt = latest.title + ' \u00b7 Report ready';
+    line.innerHTML = esc(txt) + (latest.seen === false ? ' <span class="newpill">New</span>' : '');
     btn.innerHTML = 'Read &#8250;';
-    btn.onclick = () => { renderReport(latest); show('v-report'); };
+    btn.onclick = () => { markSeen(latest.t); renderReport(latest); show('v-report'); };
   } else if (latest && latest.kind === 'session') {
-    line.textContent = latest.title + ' \u00b7 ' + latest.solo + '/' + latest.total + ' solo';
+    const txt = latest.title + ' \u00b7 ' + latest.solo + '/' + latest.total + ' solo';
+    line.innerHTML = esc(txt) + (latest.seen === false ? ' <span class="newpill">New</span>' : '');
     btn.innerHTML = 'Read &#8250;';
-    btn.onclick = () => { renderSummary(latest); show('v-summary'); };
+    btn.onclick = () => { markSeen(latest.t); renderSummary(latest); show('v-summary'); };
   } else {
     line.textContent = 'Ready after lesson 1';
     btn.innerHTML = 'Sample &#8250;';
@@ -2565,6 +2586,7 @@ function renderFirst() {
   if (!slot || typeof COURSES === 'undefined') return;
   slot.innerHTML = '';
   slot.appendChild(catalogueEl({}));
+  refreshNewDots();
 }
 function trophySVG(px) {
   return '<svg viewBox="0 0 48 48" width="' + px + '" height="' + px + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 6 h20 v9 a10 10 0 0 1 -20 0 Z" fill="#fff"/><path d="M14 10 H7 a7 7 0 0 0 8 7 M34 10 h7 a7 7 0 0 1 -8 7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="21.5" y="24" width="5" height="7" fill="#fff"/><rect x="15" y="31" width="18" height="4.5" rx="2" fill="#fff"/><rect x="12" y="38" width="24" height="4" rx="2" fill="#fff"/></svg>';
@@ -2634,6 +2656,7 @@ function renderChildHome() {
   wrap.appendChild(catalogueEl({}));
   renderFirst();
   renderShowcase();
+  refreshNewDots();
 }
 function renderShowcase() {
   const zone = $('showcase-zone');
@@ -2763,7 +2786,7 @@ function buildCourseReport(c) {
   const stuckNames = skills.filter(id => skillStatus(id) === 'stuck').map(id => SKILL_NAMES[id]);
   const nu = nextUp();
   return {
-    t: Date.now(), kind: 'course', courseId: c.id, title: c.title,
+    t: Date.now(), kind: 'course', courseId: c.id, title: c.title, seen: false,
     sessions: c.sessions.length, stat: p.stat || 0, statLabel: c.statLabel, sprint: p.sprint || 0,
     mastered, practising, stuck: stuckNames,
     next: nu ? nu.course.title + ' — ' + nu.course.sessions[nu.idx].title : 'All courses done',
@@ -2884,7 +2907,7 @@ $('dash-courses-all').addEventListener('click', () => show('v-pcourses'));
 $('dash-history-go').addEventListener('click', () => { renderTonight(); show('v-tonight'); });
 $('dash-skills-go').addEventListener('click', () => {
   const s = store.get('history', []).find(e => e.kind === 'session');
-  if (s) { renderSummary(s); show('v-summary'); }
+  if (s) { markSeen(s.t); renderSummary(s); show('v-summary'); }
   else { renderSampleSummary(); show('v-summary'); }
 });
 $('btn-sit').addEventListener('click', () => show('v-child'));
@@ -2906,7 +2929,7 @@ for (const b of document.querySelectorAll('.subnav button')) {
     else if (b.dataset.nav === 'history') { renderTonight(); show('v-tonight'); }
     else {
       const s = store.get('history', []).find(e => e.kind === 'session');
-      if (s) { renderSummary(s); show('v-summary'); }
+      if (s) { markSeen(s.t); renderSummary(s); show('v-summary'); }
       else status('No session yet tonight.');
     }
   });

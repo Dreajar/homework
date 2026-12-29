@@ -15,7 +15,7 @@
 <section class="view first" id="v-first">
   <header class="app-header">
     <p class="wordmark">Homework</p>
-    <div class="role-switch"><span class="on">Child</span><button id="btn-first-parent">Parent</button></div>
+    <div class="role-switch"><span class="on">Child</span><button id="btn-first-parent">Parent<span class="newdot" hidden></span></button></div>
   </header>
   <div class="first-body">
     <div class="card tonight-card" id="tonight-card">
@@ -42,7 +42,7 @@
 <section class="view child" id="v-child" hidden>
   <header class="app-header">
     <p class="wordmark">Homework</p>
-    <div class="role-switch"><span class="on">Child</span><button id="btn-to-parent">Parent</button></div>
+    <div class="role-switch"><span class="on">Child</span><button id="btn-to-parent">Parent<span class="newdot" hidden></span></button></div>
   </header>
   <div class="recall-row">
     <div class="pip-med" id="pip-child"></div>
@@ -345,6 +345,9 @@
   <div class="sumcard blue-bar"><p class="sumk" data-i18n="worked">Worked on</p><p class="sumv" id="sum-worked" data-user-content></p></div>
   <div class="sumcard coral-bar"><p class="sumk coral" data-i18n="stuck">Got stuck</p><p class="sumv" id="sum-stuck" data-user-content></p></div>
   <div class="sumcard green-bar"><p class="sumk green" data-i18n="clicked">What clicked</p><p class="sumv" id="sum-clicked" data-user-content></p></div>
+  <div class="sumcard blue-bar" id="sum-asked-card" hidden><p class="sumk" data-i18n="asked">Asked AI</p><p class="sumv" id="sum-asked" data-user-content></p></div>
+  <div class="sumcard green-bar" id="sum-made-card" hidden><p class="sumk green" data-i18n="made">Made</p><p class="sumv" id="sum-made" data-user-content></p></div>
+  <div class="sumcard coral-bar" id="sum-flagged-card" hidden><p class="sumk coral" data-i18n="flagged">Pebble flagged</p><p class="sumv" id="sum-flagged" data-user-content></p></div>
   <div class="sumcard praise"><div class="praise-row"><p class="sumk" data-i18n="praise">Praise line</p><button class="copybtn" id="btn-copy" data-i18n="copy">Copy</button></div><p class="praise-q" id="sum-praise" data-user-content></p></div>
   <div class="row2">
     <button class="cta small2" id="btn-sum-share" data-i18n="share">Share summary</button>

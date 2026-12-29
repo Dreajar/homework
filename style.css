@@ -687,6 +687,10 @@ textarea{
 .hitem .htag{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:3px 9px; margin-top:7px; border:2px solid var(--ink);}
 .htag.good{background:var(--ok-bg); color:var(--ok);}
 .htag.stuck{background:var(--stuck-bg); color:var(--stuck);}
+.htag.new{background:var(--ok-bg); color:var(--ok);}
+.newdot, .role-switch .newdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--stuck); margin-left:6px; vertical-align:middle;}
+.newdot[hidden]{display:none;}
+.newpill{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:2px 8px; border:2px solid var(--ink); background:var(--ok-bg); color:var(--ok); margin-left:6px; vertical-align:middle;}
 .hitem .chev{color:var(--ink-muted); font-size:20px;}
 .empty-note{font-size:14px; font-weight:600; color:var(--ink-muted); margin-top:6px;}
 .proof-card{
